@@ -21,3 +21,5 @@ export async function loadTaskList(userId: string) {
     return readTaskList(userId)
   }
 }
+
+export type TaskRow = Awaited<ReturnType<typeof loadTaskList>>["tasks"][number]

@@ -1,21 +1,22 @@
 "use server"
 
+import { Priority, Status } from "@prisma/client"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { requireProfile } from "@/lib/profile"
 import { db } from "@/lib/db"
 
 const title = z.string().trim().min(1, "Enter a task title.").max(200)
-const taskStatus = z.enum(["TODO", "IN_PROGRESS", "DONE"])
+const taskStatus = z.enum(Status)
 const existing = z.object({ id: z.string().min(1), version: z.iso.datetime() })
 const input = z.discriminatedUnion("intent", [
-  z.object({ intent: z.literal("create"), title, requestId: z.uuid(), priority: z.enum(["LOW","MEDIUM","HIGH"]).default("MEDIUM") }),
+  z.object({ intent: z.literal("create"), title, requestId: z.uuid(), priority: z.enum(Priority).default("MEDIUM") }),
   existing.extend({ intent: z.literal("delete") }),
   existing.extend({ intent: z.literal("status"), status: taskStatus }),
   existing.extend({ intent: z.literal("complete"), done: z.enum(["yes", "no"]) }),
   existing.extend({
     intent: z.literal("edit"), title, notes: z.string().max(5000),
-    priority: z.enum(["LOW", "MEDIUM", "HIGH"]), status: taskStatus,
+    priority: z.enum(Priority), status: taskStatus,
     date: z.union([z.literal(""), z.iso.date()]),
   }),
 ])

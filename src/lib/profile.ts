@@ -5,12 +5,14 @@ import { createClient } from "@/lib/supabase/server"
 export async function requireProfile() {
   const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user?.email) redirect("/signin")
-  const rawName = user.user_metadata.full_name ?? user.user_metadata.name
+  const { email } = user
+  const metadata: Record<string, unknown> = user.user_metadata
+  const rawName = metadata.full_name ?? metadata.name
   return db.$transaction(async tx => {
     const profile = await tx.user.upsert({
       where: { supabaseUid: user.id },
-      create: { supabaseUid: user.id, email: user.email!, name: typeof rawName === "string" ? rawName : null },
-      update: { email: user.email! },
+      create: { supabaseUid: user.id, email, name: typeof rawName === "string" ? rawName : null },
+      update: { email },
     })
     const streak = await tx.streak.upsert({ where: { userId: profile.id }, create: { userId: profile.id }, update: {} })
     return { ...profile, streak }

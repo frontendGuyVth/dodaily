@@ -3,6 +3,7 @@
 import { CreateDialog } from "@/components/create-dialog"
 import { Check, ChevronDown, Pencil, Trash2 } from "lucide-react"
 import { useId, useOptimistic, useTransition, useRef, useState, type FormEvent } from "react"
+import type { TaskRow } from "@/lib/task-list"
 import { saveTask } from "@/actions/tasks"
 
 function useTaskForm() {
@@ -58,11 +59,11 @@ function TaskComposer() {
   </form>
 }
 
-const statusLabels: Record<string, string> = { TODO: "To do", IN_PROGRESS: "In progress", DONE: "Done" }
+type TaskStatus = TaskRow["status"]
+const statusLabels = { TODO: "To do", IN_PROGRESS: "In progress", DONE: "Done" } satisfies Record<TaskStatus, string>
 
-export type TaskRow = {
-  id: string; title: string; notes: string | null; priority: string; status: string
-  date: string; version: string
+function isTaskStatus(value: string): value is TaskStatus {
+  return Object.hasOwn(statusLabels, value)
 }
 
 export function TaskList({ tasks }: { tasks: TaskRow[] }) {
@@ -79,7 +80,7 @@ function TaskItem({ task }: { task: TaskRow }) {
   const confirmationId = useId()
   const [deleteAttempted, setDeleteAttempted] = useState(false)
   const checked = status === "DONE"
-  function changeStatus(next: string) {
+  function changeStatus(next: TaskStatus) {
     startTransition(async () => {
       setStatus(next)
       const data = new FormData()
@@ -87,7 +88,7 @@ function TaskItem({ task }: { task: TaskRow }) {
       await change("status", data)
     })
   }
-  async function change(intent: string, data = new FormData()) {
+  async function change(intent: "status" | "delete" | "edit", data = new FormData()) {
     data.set("intent", intent)
     data.set("id", task.id)
     data.set("version", task.version)
@@ -113,7 +114,10 @@ function TaskItem({ task }: { task: TaskRow }) {
       <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date || "No due date"}</p></div>
       <div className="task-tools"><span className="stage-badge inline-stage" data-stage={status}>
         <select aria-label={`Status for ${task.title}`} value={status} disabled={busy || pending || editing}
-          onChange={event => changeStatus(event.target.value)}>
+          onChange={event => {
+            const value = event.currentTarget.value
+            if (isTaskStatus(value)) changeStatus(value)
+          }}>
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select><ChevronDown size={13} aria-hidden="true" />
       </span>
