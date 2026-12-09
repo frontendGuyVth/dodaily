@@ -1,0 +1,179 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  supabaseUid   String    @unique
+  email         String    @unique
+  name          String?
+  image         String?
+  plan          Plan      @default(FREE)
+  timezone      String    @default("Asia/Kolkata")
+  emailPrefs    Boolean   @default(true)
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  tasks         Task[]
+  goals         Goal[]
+  dailyStats    DailyStat[]
+  streak        Streak?
+  emailLogs     EmailLog[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  userId      String
+  title       String
+  notes       String?
+  dueDate     DateTime?
+  priority    Priority   @default(MEDIUM)
+  status      Status     @default(TODO)
+  isTop3      Boolean    @default(false)
+  goalId      String?
+  rolloverCount Int      @default(0)
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal   Goal?    @relation(fields: [goalId], references: [id], onDelete: SetNull)
+
+  @@map("tasks")
+}
+
+model Goal {
+  milestones String[] @default([])
+  checked    Int[]    @default([])
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  type      GoalType
+  startDate DateTime
+  endDate   DateTime
+  status    GoalStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks  Task[]
+
+  @@map("goals")
+}
+
+model DailyStat {
+  id            String   @id @default(cuid())
+  userId        String
+  date          DateTime
+  totalTasks    Int      @default(0)
+  completedTasks Int     @default(0)
+  top3Completed Int      @default(0)
+  isSuccessful  Boolean  @default(false)
+  freezeUsed    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("dailyStats")
+}
+
+model Streak {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  current           Int      @default(0)
+  best              Int      @default(0)
+  lastSuccessfulDate DateTime?
+  freezesLeft       Int      @default(2)
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("streaks")
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  userId    String
+  type      EmailType
+  date      DateTime
+  sentAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, date])
+  @@map("emailLogs")
+}
+
+enum Plan {
+  FREE
+  PRO
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum Status {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum GoalType {
+  MONTHLY
+  YEARLY
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum EmailType {
+  MIDDAY
+  EOD
+}
