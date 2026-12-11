@@ -20,6 +20,7 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  writeLimit    WorkspaceWriteLimit?
   accounts      Account[]
   sessions      Session[]
   tasks         Task[]
@@ -29,6 +30,15 @@ model User {
   emailLogs     EmailLog[]
 
   @@map("users")
+}
+
+model WorkspaceWriteLimit {
+  userId      String   @id
+  windowStart DateTime @db.Timestamptz(6)
+  attempts    Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_write_limits")
 }
 
 model Account {

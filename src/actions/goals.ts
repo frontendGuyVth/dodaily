@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { requireProfileId } from "@/lib/profile"
+import { claimWorkspaceWrite, writeLimitMessage } from "@/lib/workspace-write"
 
 const line = z.string().trim().min(1).max(200)
 const create = z.object({
@@ -19,7 +19,6 @@ function refreshGoals(type: "MONTHLY" | "YEARLY", activeCountChanged: boolean) {
 }
 
 export async function createGoal(form: FormData) {
-  const userId = await requireProfileId()
   const result = create.safeParse({
     ...Object.fromEntries(form),
     milestones: String(form.get("milestones") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean),
@@ -28,6 +27,8 @@ export async function createGoal(form: FormData) {
   const { requestId, title, type, period, milestones } = result.data
   const [year, month] = period.split("-").map(Number)
   if (year < 1900 || year > 9999 || (type === "MONTHLY") !== Boolean(month)) return "Choose a valid period."
+  const userId = await claimWorkspaceWrite()
+  if (!userId) return writeLimitMessage
   const startMonth = month || 1
   const offset = 330 * 60_000
   const startDate = new Date(Date.UTC(year, startMonth - 1, 1) - offset)
@@ -38,8 +39,10 @@ export async function createGoal(form: FormData) {
 }
 
 export async function updateChecklist(id: string, index: number | string, done: boolean) {
-  const userId = await requireProfileId()
-  const goal = await db.goal.findFirst({ where: { id, userId } })
+  const userId = await claimWorkspaceWrite()
+  if (!userId) return writeLimitMessage
+  const goal = await db.goal.findFirst({ where: { id, userId },
+    select: { checked: true, milestones: true, type: true, status: true, updatedAt: true } })
   if (!goal) return "This goal is unavailable."
   const milestones = [...goal.milestones]
   const checked = new Set(goal.checked)
@@ -49,6 +52,7 @@ export async function updateChecklist(id: string, index: number | string, done: 
     milestones.push(parsed.data)
   } else {
     if (!Number.isInteger(index) || index < 0 || index >= milestones.length) return "Unknown milestone."
+    if (done === checked.has(index)) return ""
     if (done) checked.add(index)
     else checked.delete(index)
   }

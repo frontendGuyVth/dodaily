@@ -1,6 +1,6 @@
 "use client"
 
-import { useOptimistic, useState, useTransition, type FormEvent } from "react"
+import { useMemo, useOptimistic, useState, useTransition, type FormEvent } from "react"
 import { CreateDialog } from "./create-dialog"
 import { ProgressSummary } from "./progress-summary"
 import { createGoal, updateChecklist } from "@/actions/goals"
@@ -29,6 +29,7 @@ function applyChange(goals: Goal[], change: Change): Goal[] {
 }
 
 export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"; month: string; initial: Goal[] }) {
+  const savedGoals = useMemo(() => new Map(initial.map(goal => [goal.id, goal])), [initial])
   const [goals, update] = useOptimistic(initial, applyChange)
   const [, start] = useTransition()
   const [pending, setPending] = useState(new Set<string>())
@@ -92,7 +93,7 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
     <ProgressSummary label={`Progress across ${title.toLowerCase()}`} done={done} total={total} unit="milestones" />
     <section className="goal-groups" aria-label={title}>
       {goals.map(goal => {
-        const saved = initial.find(row => row.id === goal.id)
+        const saved = savedGoals.get(goal.id)
         return <article key={goal.id} className="paper goal-card">
           <small>{date.format(new Date(goal.period + (type === "MONTHLY" ? "-01" : "-01-01") + "T00:00:00Z"))}</small>
           <h3>{goal.title}</h3>

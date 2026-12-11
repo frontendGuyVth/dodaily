@@ -3,7 +3,7 @@
 import { Priority, Status } from "@prisma/client"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
-import { requireProfileId } from "@/lib/profile"
+import { claimWorkspaceWrite, writeLimitMessage } from "@/lib/workspace-write"
 import { db } from "@/lib/db"
 
 const title = z.string().trim().min(1, "Enter a task title.").max(200)
@@ -22,9 +22,10 @@ const input = z.discriminatedUnion("intent", [
 ])
 
 export async function saveTask(form: FormData) {
-  const userId = await requireProfileId()
   const parsed = input.safeParse(Object.fromEntries(form))
   if (!parsed.success) return parsed.error.issues[0].message
+  const userId = await claimWorkspaceWrite()
+  if (!userId) return writeLimitMessage
   const data = parsed.data
   try {
     if (data.intent === "create") {
@@ -35,17 +36,24 @@ export async function saveTask(form: FormData) {
     } else if (data.intent === "delete") {
       const result = await db.task.deleteMany({ where: { id: data.id, userId, updatedAt: new Date(data.version) } })
       if (!result.count) return "This task changed. Refresh the page before trying again."
+    } else if (data.intent === "status" || data.intent === "complete") {
+      const status = data.intent === "status" ? data.status : data.done === "yes" ? "DONE" : "TODO"
+      const changed = await db.$executeRaw`
+        UPDATE public.tasks SET status = ${status}::"Status",
+          "completedAt" = CASE WHEN ${status}::text = 'DONE' THEN COALESCE("completedAt", timezone('UTC', statement_timestamp())) END,
+          "updatedAt" = GREATEST(timezone('UTC', statement_timestamp()), "updatedAt" + interval '1 millisecond')
+        WHERE id = ${data.id} AND "userId" = ${userId} AND "updatedAt" = ${new Date(data.version)}
+      `
+      if (!changed) return "This task changed. Refresh the page before trying again."
     } else {
       const where = { id: data.id, userId, updatedAt: new Date(data.version) }
-      const status = "status" in data ? data.status : data.intent === "complete" && data.done === "yes" ? "DONE" : "TODO"
+      const status = data.status
       const previous = status === "DONE" ? await db.task.findFirst({ where, select: { completedAt: true } }) : null
       const result = await db.task.updateMany({ where, data: {
-          status, completedAt: status === "DONE" ? previous?.completedAt ?? new Date() : null,
-          ...(data.intent === "edit" && {
-            title: data.title, notes: data.notes || null, priority: data.priority,
-            dueDate: data.date ? new Date(data.date + "T00:00:00+05:30") : null,
-          }),
-        } })
+        status, completedAt: status === "DONE" ? previous?.completedAt ?? new Date() : null,
+        title: data.title, notes: data.notes || null, priority: data.priority,
+        dueDate: data.date ? new Date(data.date + "T00:00:00+05:30") : null,
+      } })
       if (!result.count) return "This task changed. Refresh the page before trying again."
     }
   } catch {

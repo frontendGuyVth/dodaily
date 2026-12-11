@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { createClient } from "@/lib/supabase/server"
 
-const verifiedUser = cache(async () => {
+export const verifiedUser = cache(async () => {
   const { data: { user } } = await (await createClient()).auth.getUser()
   if (!user?.email) redirect("/signin")
   return { id: user.id, email: user.email, metadata: user.user_metadata }
