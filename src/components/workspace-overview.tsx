@@ -1,9 +1,17 @@
+"use client"
+
+import { useTasks } from "./task-workspace"
+import { ProgressSummary } from "./progress-summary"
 import { Flame, ListTodo, Target, Trophy } from "lucide-react"
 import type { requireProfile } from "@/lib/profile"
 
-type Profile = Awaited<ReturnType<typeof requireProfile>>
+type Profile = Pick<Awaited<ReturnType<typeof requireProfile>>, "name" | "email" | "plan" | "timezone"> & {
+  streak: { current: number; best: number } | null
+}
 
-export function WorkspaceOverview({ profile, pending, goals }: { profile: Profile; pending: number; goals: number }) {
+export function WorkspaceOverview({ profile, goals }: { profile: Profile; goals: number }) {
+  const { done, total } = useTasks()
+  const pending = total - done
   const streak = profile.streak
   const metrics = [
     { label: "Pending today", value: pending, icon: ListTodo },
@@ -13,7 +21,9 @@ export function WorkspaceOverview({ profile, pending, goals }: { profile: Profil
   ]
   const account = { Name: profile.name || "—", Email: profile.email, Plan: profile.plan, Timezone: profile.timezone }
 
-  return <div className="overview-grid">
+  return <>
+    <ProgressSummary label="Today’s progress" done={done} total={total} unit="tasks" />
+    <div className="overview-grid">
       <dl className="metrics">
         {metrics.map(({ label, value, icon: Icon, unit }) => (
           <div className="paper metric" key={label}>
@@ -28,5 +38,5 @@ export function WorkspaceOverview({ profile, pending, goals }: { profile: Profil
             {Object.entries(account).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
         </section>
-  </div>
+  </div></>
 }

@@ -2,60 +2,38 @@
 
 import { CreateDialog } from "@/components/create-dialog"
 import { Check, ChevronDown, Pencil, Trash2 } from "lucide-react"
-import { useId, useOptimistic, useTransition, useRef, useState, type FormEvent } from "react"
+import { useId, useRef, useState, type FormEvent } from "react"
 import type { TaskRow } from "@/lib/task-list"
-import { saveTask } from "@/actions/tasks"
-
-function useTaskForm() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  async function submit(data: FormData) {
-    setBusy(true)
-    setError("")
-    try {
-      const message = await saveTask(data)
-      setError(message ?? "")
-      return !message
-    } catch {
-      setError("Could not reach the server. Please try again.")
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, submit }
-}
-
+import { useTasks } from "@/components/task-workspace"
 
 export function QuickAdd() {
   return <CreateDialog title="Add task"><TaskComposer /></CreateDialog>
 }
 
 function TaskComposer() {
-  const { busy, error, submit } = useTaskForm()
-  const requestId = useRef("")
-  async function add(event: FormEvent<HTMLFormElement>) {
+  const { save, day } = useTasks()
+  function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
-    requestId.current ||= crypto.randomUUID()
-    data.set("requestId", requestId.current)
+    const id = crypto.randomUUID()
+    data.set("requestId", id)
     data.set("intent", "create")
-    if (await submit(data)) {
-      form.reset()
-      requestId.current = ""
-      form.closest("dialog")?.close()
-    }
+    const title = String(data.get("title")).trim()
+    if (!title) { form.querySelector("input")?.focus(); return }
+    const priority = data.get("priority")
+    save(data, { id, row: { id, title, priority: priority === "HIGH" || priority === "LOW" ? priority : "MEDIUM",
+      notes: null, date: day, status: "TODO", version: "" } })
+    form.reset()
+    form.closest("dialog")?.close()
   }
-  return <form className="quick-add" aria-busy={busy} onSubmit={add}>
+  return <form className="quick-add" onSubmit={add}>
     <label htmlFor="quick-title">Add a task for today</label>
-    <div><input autoFocus id="quick-title" name="title" maxLength={200} required placeholder="What needs doing?" readOnly={busy}
-      onChange={() => { requestId.current = "" }} /></div>
+    <div><input autoFocus id="quick-title" name="title" maxLength={200} required placeholder="What needs doing?" /></div>
     <div className="quick-options">
-      <label>Priority<select disabled={busy} name="priority" defaultValue="MEDIUM"><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
+      <label>Priority<select name="priority" defaultValue="MEDIUM"><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
     </div>
-    <button className="action" disabled={busy}>{busy ? "Adding…" : "Add task"}</button>
-    <span role="status">{error}</span>
+    <button className="action">Add task</button>
   </form>
 }
 
@@ -66,54 +44,62 @@ function isTaskStatus(value: string): value is TaskStatus {
   return Object.hasOwn(statusLabels, value)
 }
 
-export function TaskList({ tasks }: { tasks: TaskRow[] }) {
+export function TaskList() {
+  const { rows: tasks } = useTasks()
   if (!tasks.length) return <div className="paper empty">No tasks yet. Add your first task above.</div>
-  return <ul className="task-list">{tasks.map(task => <TaskItem key={task.id} task={task} />)}</ul>
+  return <ul className="task-list">{tasks.map(task => <TaskItem key={task.id} task={task} busy={Boolean(task.saving)} />)}</ul>
 }
 
-function TaskItem({ task }: { task: TaskRow }) {
+function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
   const [editing, setEditing] = useState(false)
-  const { busy, error, submit } = useTaskForm()
-  const [pending, startTransition] = useTransition()
-  const [status, setStatus] = useOptimistic(task.status)
+  const [draft, setDraft] = useState<TaskRow | null>(null)
+  const { save } = useTasks()
+  const status = task.status
+  const checked = status === "DONE"
   const confirmation = useRef<HTMLDialogElement>(null)
   const confirmationId = useId()
-  const [deleteAttempted, setDeleteAttempted] = useState(false)
-  const checked = status === "DONE"
   function changeStatus(next: TaskStatus) {
-    startTransition(async () => {
-      setStatus(next)
-      const data = new FormData()
-      data.set("status", next)
-      await change("status", data)
-    })
+    const data = new FormData()
+    data.set("status", next)
+    change("status", data)
   }
-  async function change(intent: "status" | "delete" | "edit", data = new FormData()) {
+  function change(intent: "status" | "delete" | "edit", data = new FormData()) {
     data.set("intent", intent)
     data.set("id", task.id)
     data.set("version", task.version)
-    const saved = await submit(data)
-    if (saved) setEditing(false)
-    return saved
+    const next = { ...task }
+    const value = String(data.get("status"))
+    if (isTaskStatus(value)) next.status = value
+    if (intent === "edit") {
+      next.title = String(data.get("title")).trim()
+      next.notes = String(data.get("notes")) || null
+      next.date = String(data.get("date"))
+      const priority = data.get("priority")
+      if (priority === "LOW" || priority === "MEDIUM" || priority === "HIGH") next.priority = priority
+    }
+    setDraft(null)
+    save(data, { id: task.id, row: intent === "delete" ? null : next }, () => {
+      if (intent === "edit") { setDraft(next); setEditing(true) }
+    })
+    setEditing(false)
   }
   function requestDelete() {
-    setDeleteAttempted(false)
     confirmation.current?.showModal()
   }
-  async function confirmDelete() {
-    setDeleteAttempted(true)
-    if (await change("delete")) confirmation.current?.close()
+  function confirmDelete() {
+    confirmation.current?.close()
+    change("delete")
   }
   return <li className="paper task-row">
     <div className="task-summary">
       <label className="completion-control">
         <input type="checkbox" aria-label={`Mark ${task.title} ${checked ? "incomplete" : "complete"}`}
-          checked={checked} disabled={pending || busy || editing} onChange={() => changeStatus(checked ? "TODO" : "DONE")} />
+          checked={checked} disabled={busy || editing} onChange={() => changeStatus(checked ? "TODO" : "DONE")} />
         <span aria-hidden="true"><Check size={16} strokeWidth={3} /></span>
       </label>
       <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date || "No due date"}</p></div>
       <div className="task-tools"><span className="stage-badge inline-stage" data-stage={status}>
-        <select aria-label={`Status for ${task.title}`} value={status} disabled={busy || pending || editing}
+        <select aria-label={`Status for ${task.title}`} value={status} disabled={busy || editing}
           onChange={event => {
             const value = event.currentTarget.value
             if (isTaskStatus(value)) changeStatus(value)
@@ -121,19 +107,19 @@ function TaskItem({ task }: { task: TaskRow }) {
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select><ChevronDown size={13} aria-hidden="true" />
       </span>
-      <button className="quiet" disabled={busy || pending} aria-expanded={editing} onClick={() => setEditing(!editing)}><Pencil size={15} aria-hidden="true" />{editing ? "Close" : "Edit"}</button>
-      {!editing && <button type="button" className="task-danger icon-only" title="Delete task" aria-label={`Delete ${task.title}`} disabled={busy || pending} aria-haspopup="dialog" onClick={requestDelete}><Trash2 size={17} aria-hidden="true" /></button>}
+      <button className="quiet" disabled={busy} aria-expanded={editing} onClick={() => { setDraft(null); setEditing(!editing) }}><Pencil size={15} aria-hidden="true" />{editing ? "Close" : "Edit"}</button>
+      {!editing && <button type="button" className="task-danger icon-only" title="Delete task" aria-label={`Delete ${task.title}`} disabled={busy} aria-haspopup="dialog" onClick={requestDelete}><Trash2 size={17} aria-hidden="true" /></button>}
       </div>
     </div>
     {editing && <form className="fields task-edit" onSubmit={event => { event.preventDefault(); void change("edit", new FormData(event.currentTarget)) }}>
-      <label>Title<input name="title" required maxLength={200} defaultValue={task.title} /></label>
-      <label>Notes<textarea name="notes" maxLength={5000} defaultValue={task.notes ?? ""} /></label>
-      <label>Due date (IST)<input type="date" name="date" defaultValue={task.date} /></label>
-      <label>Priority<select name="priority" defaultValue={task.priority}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
+      <label>Title<input name="title" required maxLength={200} defaultValue={draft?.title ?? task.title} /></label>
+      <label>Notes<textarea name="notes" maxLength={5000} defaultValue={(draft ?? task).notes ?? ""} /></label>
+      <label>Due date (IST)<input type="date" name="date" defaultValue={draft?.date ?? task.date} /></label>
+      <label>Priority<select name="priority" defaultValue={draft?.priority ?? task.priority}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></label>
       <fieldset className="stage-picker">
         <legend>Status</legend>
         {Object.entries(statusLabels).map(([value, label]) => <label key={value} data-stage={value}>
-          <input type="radio" name="status" value={value} defaultChecked={task.status === value} />
+          <input type="radio" name="status" value={value} defaultChecked={(draft ?? task).status === value} />
           <span>{label}</span>
         </label>)}
       </fieldset>
@@ -144,17 +130,15 @@ function TaskItem({ task }: { task: TaskRow }) {
     </form>}
     <dialog className="create-dialog delete-dialog" ref={confirmation} role="alertdialog"
       aria-labelledby={confirmationId} aria-describedby={confirmationId + "-description"}
-      onClose={() => setDeleteAttempted(false)} onCancel={event => { if (busy) event.preventDefault() }}>
+      onCancel={event => { if (busy) event.preventDefault() }}>
       <div className="delete-dialog-body"><span className="delete-symbol"><Trash2 size={22} aria-hidden="true" /></span>
       <h2 id={confirmationId}>Delete task?</h2>
       <p id={confirmationId + "-description"}><strong>{task.title}</strong><span>This task will be permanently deleted.</span></p>
-      {deleteAttempted && error && <p role="alert">{error}</p>}
       </div>
       <div className="delete-actions">
         <button className="cancel-delete" autoFocus disabled={busy} onClick={() => confirmation.current?.close()}>Cancel</button>
         <button className="confirm-delete" disabled={busy} onClick={confirmDelete}>{busy ? "Deleting…" : "Delete task"}</button>
       </div>
     </dialog>
-    {!deleteAttempted && error && <p role="alert">{error}</p>}
   </li>
 }

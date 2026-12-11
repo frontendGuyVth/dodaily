@@ -14,9 +14,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   })
-  const { data: { user } } = await client.auth.getUser()
   const dashboard = request.nextUrl.pathname.startsWith("/dashboard")
-  const target = dashboard && !user ? "/signin" : !dashboard && user ? "/dashboard" : null
+  // Refresh cookies here. Protected pages and actions independently verify the user.
+  const signedIn = dashboard
+    ? Boolean((await client.auth.getSession()).data.session)
+    : Boolean((await client.auth.getUser()).data.user)
+  const target = dashboard && !signedIn ? "/signin" : !dashboard && signedIn ? "/dashboard" : null
   if (target) {
     const redirect = NextResponse.redirect(new URL(target, request.url))
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie)

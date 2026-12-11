@@ -418,3 +418,9 @@ dialog.delete-dialog { width: min(440px, calc(100% - 32px)); padding: 0; }
   .workspace .task-section-heading h2 { font-size: clamp(1.65rem, 7vw, 2.3rem); }
   .task-section-heading .task-link { min-height: 44px; padding-inline: 9px; font-size: .8125rem; }
 }
+
+.workspace-tabs a:has([data-pending]) {
+  background: var(--accent);
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

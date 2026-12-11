@@ -3,7 +3,7 @@
 import { Priority, Status } from "@prisma/client"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
-import { requireProfile } from "@/lib/profile"
+import { requireProfileId } from "@/lib/profile"
 import { db } from "@/lib/db"
 
 const title = z.string().trim().min(1, "Enter a task title.").max(200)
@@ -22,7 +22,7 @@ const input = z.discriminatedUnion("intent", [
 ])
 
 export async function saveTask(form: FormData) {
-  const { id: userId } = await requireProfile()
+  const userId = await requireProfileId()
   const parsed = input.safeParse(Object.fromEntries(form))
   if (!parsed.success) return parsed.error.issues[0].message
   const data = parsed.data
@@ -32,15 +32,15 @@ export async function saveTask(form: FormData) {
       await db.task.createMany({ data: {
         priority: data.priority, id: data.requestId, userId, title: data.title, dueDate: new Date(day + "T00:00:00+05:30"),
       }, skipDuplicates: true })
+    } else if (data.intent === "delete") {
+      const result = await db.task.deleteMany({ where: { id: data.id, userId, updatedAt: new Date(data.version) } })
+      if (!result.count) return "This task changed. Refresh the page before trying again."
     } else {
       const where = { id: data.id, userId, updatedAt: new Date(data.version) }
-      const task = await db.task.findFirst({ where, select: { completedAt: true } })
-      if (!task) return "This task changed. Refresh the page to see its latest version."
       const status = "status" in data ? data.status : data.intent === "complete" && data.done === "yes" ? "DONE" : "TODO"
-      const result = data.intent === "delete"
-        ? await db.task.deleteMany({ where })
-        : await db.task.updateMany({ where, data: {
-          status, completedAt: status === "DONE" ? task.completedAt ?? new Date() : null,
+      const previous = status === "DONE" ? await db.task.findFirst({ where, select: { completedAt: true } }) : null
+      const result = await db.task.updateMany({ where, data: {
+          status, completedAt: status === "DONE" ? previous?.completedAt ?? new Date() : null,
           ...(data.intent === "edit" && {
             title: data.title, notes: data.notes || null, priority: data.priority,
             dueDate: data.date ? new Date(data.date + "T00:00:00+05:30") : null,
