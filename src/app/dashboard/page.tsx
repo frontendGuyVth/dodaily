@@ -1,26 +1,37 @@
+import { measureWorkspace } from "@/lib/workspace-timing"
 import { WorkspaceOverview } from "@/components/workspace-overview"
 import { CalendarDays } from "lucide-react"
 import Link from "next/link"
-import { requireProfile } from "@/lib/profile"
+import { readWorkspaceView } from "@/lib/profile"
 import { db } from "@/lib/db"
-import { loadTaskList } from "@/lib/task-list"
+import { serializeTaskPage, taskPageQuery } from "@/lib/task-list"
 import { QuickAdd, TaskList } from "@/components/task-forms"
 import { TaskWorkspace } from "@/components/task-workspace"
 
-export default async function Dashboard() {
-  const profile = await requireProfile()
+export default function Dashboard() {
+  return measureWorkspace("dashboard", renderDashboard)
+}
+
+async function renderDashboard() {
+  const profile = await readWorkspaceView("db.dashboard-view", supabaseUid => db.user.findUnique({
+    where: { supabaseUid }, relationLoadStrategy: "join",
+    select: {
+      id: true, name: true, email: true, plan: true, timezone: true,
+      streak: { select: { current: true, best: true } },
+      tasks: taskPageQuery(),
+      _count: { select: { goals: { where: { status: "ACTIVE" } } } },
+    },
+  }))
   const now = new Date()
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now)
   const start = new Date(day + "T00:00:00+05:30")
-  const [list, goals] = await Promise.all([
-    loadTaskList(profile.id),
-    db.goal.count({ where: { userId: profile.id, status: "ACTIVE" } }),
-  ])
+  const list = serializeTaskPage(profile.tasks)
+  const goals = profile._count.goals
   let total = 0
   let done = 0
   if (list.hasMore) {
-    const counts = await db.task.groupBy({ by: ["status"], where: { userId: profile.id,
-      dueDate: { gte: start, lt: new Date(start.getTime() + 86_400_000) } }, _count: true })
+    const counts = await measureWorkspace("db.today-counts", () => db.task.groupBy({ by: ["status"], where: { userId: profile.id,
+      dueDate: { gte: start, lt: new Date(start.getTime() + 86_400_000) } }, _count: true }))
     total = counts.reduce((sum, row) => sum + row._count, 0)
     done = counts.find(row => row.status === "DONE")?._count ?? 0
   } else {
