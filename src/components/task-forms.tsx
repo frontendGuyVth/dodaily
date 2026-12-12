@@ -1,7 +1,7 @@
 "use client"
 
 import { CreateDialog } from "@/components/create-dialog"
-import { Check, ChevronDown, Pencil, Trash2 } from "lucide-react"
+import { Check, ChevronDown, Pencil, Star, Trash2 } from "lucide-react"
 import { useId, useRef, useState, type FormEvent } from "react"
 import type { TaskRow } from "@/lib/task-list"
 import { useTasks } from "@/components/task-workspace"
@@ -23,7 +23,7 @@ function TaskComposer() {
     if (!title) { form.querySelector("input")?.focus(); return }
     const priority = data.get("priority")
     save(data, { id, row: { id, title, priority: priority === "HIGH" || priority === "LOW" ? priority : "MEDIUM",
-      notes: null, date: day, status: "TODO", version: "" } })
+      isTop3: false, notes: null, date: day, status: "TODO", version: "" } })
     form.reset()
     form.closest("dialog")?.close()
   }
@@ -53,7 +53,7 @@ export function TaskList() {
 function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<TaskRow | null>(null)
-  const { save } = useTasks()
+  const { save, day, selected } = useTasks()
   const status = task.status
   const checked = status === "DONE"
   const confirmation = useRef<HTMLDialogElement>(null)
@@ -63,17 +63,19 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
     data.set("status", next)
     change("status", data)
   }
-  function change(intent: "status" | "delete" | "edit", data = new FormData()) {
+  function change(intent: "status" | "delete" | "edit" | "focus", data = new FormData()) {
     data.set("intent", intent)
     data.set("id", task.id)
     data.set("version", task.version)
     const next = { ...task }
     const value = String(data.get("status"))
     if (isTaskStatus(value)) next.status = value
+    if (intent === "focus") next.isTop3 = data.get("selected") === "yes"
     if (intent === "edit") {
       next.title = String(data.get("title")).trim()
       next.notes = String(data.get("notes")) || null
       next.date = String(data.get("date"))
+      if (next.date !== task.date) next.isTop3 = false
       const priority = data.get("priority")
       if (priority === "LOW" || priority === "MEDIUM" || priority === "HIGH") next.priority = priority
     }
@@ -98,7 +100,15 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
         <span aria-hidden="true"><Check size={16} strokeWidth={3} /></span>
       </label>
       <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date || "No due date"}</p></div>
-      <div className="task-tools"><span className="stage-badge inline-stage" data-stage={status}>
+      <div className="task-tools">
+        {task.date === day && <button type="button" className="focus-pick" aria-pressed={task.isTop3}
+          aria-label={`Top 3 for ${task.title}`} disabled={busy || editing || (!task.isTop3 && selected >= 3)}
+          onClick={() => {
+            const data = new FormData()
+            data.set("selected", task.isTop3 ? "no" : "yes")
+            change("focus", data)
+          }}><Star size={16} fill={task.isTop3 ? "currentColor" : "none"} aria-hidden="true" />Top 3</button>}
+        <span className="stage-badge inline-stage" data-stage={status}>
         <select aria-label={`Status for ${task.title}`} value={status} disabled={busy || editing}
           onChange={event => {
             const value = event.currentTarget.value

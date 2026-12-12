@@ -118,6 +118,7 @@ model DailyStat {
   date          DateTime
   totalTasks    Int      @default(0)
   completedTasks Int     @default(0)
+  top3Selected  Int      @default(0)
   top3Completed Int      @default(0)
   isSuccessful  Boolean  @default(false)
   freezeUsed    Boolean  @default(false)
