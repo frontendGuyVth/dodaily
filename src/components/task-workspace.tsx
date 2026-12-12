@@ -17,14 +17,11 @@ function applyChange(rows: VisibleTask[], change: Change): VisibleTask[] {
 }
 function todayCounts(rows: TaskRow[], day: string) {
   const today = rows.filter(task => task.date === day)
-  const picks = today.filter(task => task.isTop3)
-  return { total: today.length, done: today.filter(task => task.status === "DONE").length,
-    selected: picks.length, selectedDone: picks.filter(task => task.status === "DONE").length }
-
+  return { total: today.length, done: today.filter(task => task.status === "DONE").length }
 }
 
 type Workspace = {
-  rows: VisibleTask[]; day: string; done: number; total: number; selected: number; selectedDone: number
+  rows: VisibleTask[]; day: string; done: number; total: number
   save: (data: FormData, change: Change, onError?: () => void) => void
 }
 const Context = createContext<Workspace | null>(null)
@@ -34,8 +31,8 @@ export function useTasks() {
   return value
 }
 
-export function TaskWorkspace({ tasks, day, done = 0, total = 0, selected = 0, selectedDone = 0, children }: {
-  tasks: TaskRow[]; day: string; done?: number; total?: number; selected?: number; selectedDone?: number; children: ReactNode
+export function TaskWorkspace({ tasks, day, done = 0, total = 0, children }: {
+  tasks: TaskRow[]; day: string; done?: number; total?: number; children: ReactNode
 }) {
   const router = useRouter()
   useEffect(() => {
@@ -71,7 +68,6 @@ export function TaskWorkspace({ tasks, day, done = 0, total = 0, selected = 0, s
   const baseline = todayCounts(tasks, day)
   const preview = todayCounts(rows, day)
   return <Context.Provider value={{ rows, day, save,
-    selected: selected + preview.selected - baseline.selected, selectedDone: selectedDone + preview.selectedDone - baseline.selectedDone,
     total: total + preview.total - baseline.total, done: done + preview.done - baseline.done }}>
     {errors.map(error => <p key={error.id} role="alert">{error.message} {error.retry && <button className="quiet" onClick={error.retry}>Retry</button>}</p>)}
     {children}

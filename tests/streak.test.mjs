@@ -7,11 +7,11 @@ test('midnight IST changes the day at 18:30 UTC', () => {
   assert.equal(istDay(new Date('2026-12-31T18:30Z')), '2027-01-01')
   assert.equal(dayStart('2027-01-01').toISOString(), '2026-12-31T18:30:00.000Z')
 })
-test('success requires tasks and either half completed or all nonempty picks', () => {
-  for (const [total, done, selected, selectedDone, expected] of [
-    [0,0,0,0,false], [5,0,0,0,false], [5,2,0,0,false], [5,3,0,0,true],
-    [6,3,2,1,true], [9,1,1,1,true], [9,2,3,2,false], [9,3,3,3,true],
-  ]) assert.equal(isSuccessfulDay({ total, done, selected, selectedDone }), expected)
+test('a nonempty day requires at least half its tasks complete', () => {
+  for (const [total, done, expected] of [
+    [0, 0, false], [1, 0, false], [1, 1, true], [5, 2, false],
+    [5, 3, true], [6, 3, true], [9, 3, false],
+  ]) assert.equal(isSuccessfulDay({ total, done }), expected)
 })
 test('freezes preserve length, a third miss breaks it, and an open day never breaks it', () => {
   const days = ['2026-12-01','2026-12-02']

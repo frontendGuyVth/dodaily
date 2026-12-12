@@ -9,10 +9,10 @@ export function dayStart(day: string) {
   return new Date(day + "T00:00:00+05:30")
 }
 
-export type DayScore = { total: number; done: number; selected: number; selectedDone: number }
+export type DayScore = { total: number; done: number }
 
-export function isSuccessfulDay({ total, done, selected, selectedDone }: DayScore) {
-  return total > 0 && (done * 2 >= total || (selected > 0 && selectedDone === selected))
+export function isSuccessfulDay({ total, done }: DayScore) {
+  return total > 0 && done * 2 >= total
 }
 
 // Only completed IST days can consume a freeze. Frozen days preserve the length.

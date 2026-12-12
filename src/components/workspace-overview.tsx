@@ -1,6 +1,5 @@
 "use client"
 
-import type { TaskRow } from "@/lib/task-list"
 import { isSuccessfulDay, type computeStreak } from "@/lib/streak"
 import { useTasks } from "./task-workspace"
 import { ProgressSummary } from "./progress-summary"
@@ -9,10 +8,9 @@ import type { requireProfile } from "@/lib/profile"
 
 type Profile = Pick<Awaited<ReturnType<typeof requireProfile>>, "name" | "email" | "plan" | "timezone">
 
-export function WorkspaceOverview({ profile, goals, history, extraPicks }: { profile: Profile; goals: number; history: ReturnType<typeof computeStreak>; extraPicks: Pick<TaskRow, "id" | "title" | "status">[] }) {
-  const { rows, day, done, total, selected, selectedDone } = useTasks()
-  const picks = [...rows.filter(task => task.date === day && task.isTop3), ...extraPicks]
-  const earned = isSuccessfulDay({ done, total, selected, selectedDone })
+export function WorkspaceOverview({ profile, goals, history }: { profile: Profile; goals: number; history: ReturnType<typeof computeStreak> }) {
+  const { done, total } = useTasks()
+  const earned = isSuccessfulDay({ done, total })
   const current = history.current + Number(earned)
   const pending = total - done
   const metrics = [
@@ -24,15 +22,10 @@ export function WorkspaceOverview({ profile, goals, history, extraPicks }: { pro
   const account = { Name: profile.name || "—", Email: profile.email, Plan: profile.plan, Timezone: profile.timezone }
 
   return <>
-    <ProgressSummary label="Today’s progress" done={done} total={total} unit="tasks" />
-    <section className="paper daily-focus" aria-label="Daily Top 3">
-      <div><h2>Daily Top 3</h2><strong>{selected} of 3 selected</strong></div>
-      <p>{selected ? `${selectedDone} of ${selected} must-dos complete.` : "Use the star on today’s tasks to pick your must-dos."}</p>
-      {picks.length > 0 && <ul className="daily-picks">{picks.map(task =>
-        <li key={task.id}><span>{task.title}</span><small>{task.status === "DONE" ? "Done" : task.status === "IN_PROGRESS" ? "In progress" : "To do"}</small></li>)}</ul>}
-      <p>{earned ? "Today counts toward your streak." : "Complete all your picks or half of today’s tasks to earn the day."}</p>
+    <ProgressSummary label="Today’s progress" done={done} total={total} unit="tasks">
+      <p>{earned ? "Today counts toward your streak." : "Complete at least half of today’s tasks to earn the day."}</p>
       <small>{history.freezesLeft} of 2 monthly freezes available · Days reset at midnight IST</small>
-    </section>
+    </ProgressSummary>
     <div className="overview-grid">
       <dl className="metrics">
         {metrics.map(({ label, value, icon: Icon, unit }) => (

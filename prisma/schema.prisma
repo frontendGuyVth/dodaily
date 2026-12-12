@@ -80,7 +80,6 @@ model Task {
   dueDate     DateTime?
   priority    Priority   @default(MEDIUM)
   status      Status     @default(TODO)
-  isTop3      Boolean    @default(false)
   goalId      String?
   rolloverCount Int      @default(0)
   completedAt DateTime?
@@ -118,8 +117,6 @@ model DailyStat {
   date          DateTime
   totalTasks    Int      @default(0)
   completedTasks Int     @default(0)
-  top3Selected  Int      @default(0)
-  top3Completed Int      @default(0)
   isSuccessful  Boolean  @default(false)
   freezeUsed    Boolean  @default(false)
   createdAt     DateTime @default(now())

@@ -23,11 +23,10 @@ Productivity Todo App (India-first, SaaS-ready). Goals, streaks, email nudges. R
 ## MVP Features
 - Auth: signup/login, protected routes.
 - Tasks: CRUD, due date, priority, status.
-- Daily Top 3: user picks up to 3 must-do tasks per day.
 - Goals: monthly and yearly goals; each goal has its own checklist; progress is checked milestones divided by total milestones.
 - Streaks: current + best streak on dashboard.
-  - Day is **successful** if EITHER all Top 3 completed OR at least 50% of that day's tasks completed.
-  - Streak freeze: 1-2 per month, prevents break on a missed day.
+  - Day is **successful** when at least one task is due and at least half of the day's tasks are complete. All priorities count equally.
+  - Streak freeze: two per month, prevents break on a missed day.
 - Emails (Resend, IST):
   - Mid-day (~1 PM IST): nudge if < 50% of today's tasks completed.
   - EOD (~9 PM IST): congratulation if day successful, with streak count.
@@ -40,16 +39,16 @@ Pomodoro timer per task, weekly review email, analytics heatmap, AI goal-to-plan
 
 ## Prisma Schema
 - **User**: id, email, name, plan, timezone, emailPrefs, createdAt
-- **Task**: id, userId, title, notes, dueDate, priority, status, isTop3, goalId?, rolloverCount, completedAt
+- **Task**: id, userId, title, notes, dueDate, priority, status, goalId?, rolloverCount, completedAt
 - **Goal**: id, userId, title, type (MONTHLY|YEARLY), startDate, endDate, status
-- **DailyStat**: id, userId, date (IST day), totalTasks, completedTasks, top3Completed, isSuccessful, freezeUsed
+- **DailyStat**: id, userId, date (IST day), totalTasks, completedTasks, isSuccessful, freezeUsed
 - **Streak**: userId, current, best, lastSuccessfulDate, freezesLeft
 - **EmailLog**: id, userId, type (MIDDAY|EOD), date, sentAt (unique on userId+type+date)
 
 ## Build Order (one step at a time; stop after each step for review)
 1. Project setup, auth, DB schema, protected layout
 2. Tasks CRUD + responsive UI + quick add
-3. Top 3 + DailyStat + streak logic (with unit tests for IST day boundaries and success rule)
+3. DailyStat + streak logic (with unit tests for IST day boundaries and success rule)
 4. Monthly/yearly goals + independent milestone checklists + progress
 5. Cron jobs + email templates (mid-day, EOD)
 6. PWA, polish, empty/loading/error states

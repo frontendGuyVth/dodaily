@@ -425,15 +425,4 @@ dialog.delete-dialog { width: min(440px, calc(100% - 32px)); padding: 0; }
   outline-offset: -2px;
 }
 
-.daily-focus { display: grid; gap: .45rem; margin-bottom: 1rem; }
-.daily-focus > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
-.daily-focus strong, .focus-pick[aria-pressed="true"] { color: var(--primary); }
-.daily-focus small { color: var(--muted-foreground); }
-.focus-pick { display: inline-flex; min-height: 44px; align-items: center; gap: .35rem; padding: .35rem .65rem; border: 1px solid var(--border); border-radius: .65rem; font-weight: 650; }
-.focus-pick[aria-pressed="true"] { background: var(--muted); border-color: currentColor; }
-.focus-pick:disabled { opacity: .55; }
 .task-tools { flex-wrap: wrap; }
-.daily-picks { display: grid; gap: .35rem; padding: .4rem 0; }
-.daily-picks li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
-.daily-picks span { overflow-wrap: anywhere; }
-.daily-picks small { flex-shrink: 0; }
