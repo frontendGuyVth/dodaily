@@ -426,3 +426,8 @@ dialog.delete-dialog { width: min(440px, calc(100% - 32px)); padding: 0; }
 }
 
 .task-tools { flex-wrap: wrap; }
+
+.goal-item-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+.goal-item-row h3 { margin: 0; }
+.goal-item-tools { display: flex; align-items: center; gap: .25rem; }
+.goal-item-tools button { min-width: 44px; min-height: 44px; }
