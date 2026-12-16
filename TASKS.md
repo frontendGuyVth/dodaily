@@ -9,7 +9,7 @@
 ## Build Order (from ai.md)
 1. Project setup, auth, DB schema, protected layout
 2. Tasks CRUD + responsive UI + quick add
-3. Top 3 + DailyStat + streak logic (with unit tests)
+3. DailyStat + streak logic (with unit tests)
 4. Monthly/yearly goals + independent milestone checklists + progress
 5. Cron jobs + email templates (mid-day, EOD)
 6. PWA, polish, empty/loading/error states
@@ -32,12 +32,12 @@
 
 Verified production build, lint, protected-route redirect and database-backed task actions. Signed-in browser walkthrough pending.
 
-## Step 3 — Top 3 + DailyStat + streak logic
+## Step 3 — DailyStat + streak logic
 - [ ] Pure streak module (`lib/streak.ts`): isSuccessfulDay, computeStreak
 - [ ] Unit tests for IST day boundaries + success rule
-- [ ] DailyStat computation + Top 3 selection (max 3)
+- [ ] DailyStat computation from dated tasks
 - [ ] Streak display on dashboard (current + best)
-- [ ] Streak freeze logic (1-2 per month)
+- [ ] Streak freeze logic (two per month)
 
 ## Step 4 — Goals + progress
 - [ ] Goal CRUD (monthly/yearly)

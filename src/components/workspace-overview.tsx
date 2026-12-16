@@ -1,28 +1,31 @@
 "use client"
 
+import { isSuccessfulDay, type computeStreak } from "@/lib/streak"
 import { useTasks } from "./task-workspace"
 import { ProgressSummary } from "./progress-summary"
 import { Flame, ListTodo, Target, Trophy } from "lucide-react"
 import type { requireProfile } from "@/lib/profile"
 
-type Profile = Pick<Awaited<ReturnType<typeof requireProfile>>, "name" | "email" | "plan" | "timezone"> & {
-  streak: { current: number; best: number } | null
-}
+type Profile = Pick<Awaited<ReturnType<typeof requireProfile>>, "name" | "email" | "plan" | "timezone">
 
-export function WorkspaceOverview({ profile, goals }: { profile: Profile; goals: number }) {
+export function WorkspaceOverview({ profile, goals, history }: { profile: Profile; goals: number; history: ReturnType<typeof computeStreak> }) {
   const { done, total } = useTasks()
+  const earned = isSuccessfulDay({ done, total })
+  const current = history.current + Number(earned)
   const pending = total - done
-  const streak = profile.streak
   const metrics = [
     { label: "Pending today", value: pending, icon: ListTodo },
     { label: "Active goals", value: goals, icon: Target },
-    { label: "Current streak", value: streak?.current ?? 0, icon: Flame, unit: "days" },
-    { label: "Best streak", value: streak?.best ?? 0, icon: Trophy, unit: "days" },
+    { label: "Current streak", value: current, icon: Flame, unit: "days" },
+    { label: "Best streak", value: Math.max(current, history.best), icon: Trophy, unit: "days" },
   ]
   const account = { Name: profile.name || "—", Email: profile.email, Plan: profile.plan, Timezone: profile.timezone }
 
   return <>
-    <ProgressSummary label="Today’s progress" done={done} total={total} unit="tasks" />
+    <ProgressSummary label="Today’s progress" done={done} total={total} unit="tasks">
+      <p>{earned ? "Today counts toward your streak." : "Complete at least half of today’s tasks to earn the day."}</p>
+      <small>{history.freezesLeft} of 2 monthly freezes available · Days reset at midnight IST</small>
+    </ProgressSummary>
     <div className="overview-grid">
       <dl className="metrics">
         {metrics.map(({ label, value, icon: Icon, unit }) => (

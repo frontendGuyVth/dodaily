@@ -1,5 +1,6 @@
 "use server"
 
+import { dayStart, istDay } from "@/lib/streak"
 import { Priority, Status } from "@prisma/client"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
@@ -34,9 +35,9 @@ export async function saveTask(form: FormData) {
     if (!userId) return writeLimitMessage
     try {
       if (data.intent === "create") {
-        const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
+        const day = istDay(new Date())
         await db.task.createMany({ data: {
-          priority: data.priority, id: data.requestId, userId, title: data.title, dueDate: new Date(day + "T00:00:00+05:30"),
+          priority: data.priority, id: data.requestId, userId, title: data.title, dueDate: dayStart(day),
         }, skipDuplicates: true })
       } else if (data.intent === "delete") {
         const result = await db.task.deleteMany({ where: { id: data.id, userId, updatedAt: new Date(data.version) } })
@@ -44,7 +45,8 @@ export async function saveTask(form: FormData) {
       } else {
         const where = { id: data.id, userId, updatedAt: new Date(data.version) }
         const status = data.status
-        const previous = status === "DONE" ? await db.task.findFirst({ where, select: { completedAt: true } }) : null
+        const previous = await db.task.findFirst({ where, select: { completedAt: true } })
+        if (!previous) return "This task changed. Refresh the page before trying again."
         const result = await db.task.updateMany({ where, data: {
           status, completedAt: status === "DONE" ? previous?.completedAt ?? new Date() : null,
           title: data.title, notes: data.notes || null, priority: data.priority,

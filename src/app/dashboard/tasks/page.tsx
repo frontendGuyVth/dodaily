@@ -1,3 +1,4 @@
+import { istDay } from "@/lib/streak"
 import Link from "next/link"
 import { TaskWorkspace } from "@/components/task-workspace"
 import { loadTaskList } from "@/lib/task-list"
@@ -10,8 +11,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const requested = Number((await searchParams).page)
   const page = Number.isSafeInteger(requested) && requested > 0 && requested < 1000000 ? requested : 1
   const userId = await requireProfileId()
+  const day = istDay(new Date())
   const { tasks, hasMore } = await loadTaskList(userId, (page - 1) * 30)
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
   return <TaskWorkspace day={day} tasks={tasks}>
     <div className="view-heading"><h1>Your tasks</h1><QuickAdd /></div>
     <TaskList />

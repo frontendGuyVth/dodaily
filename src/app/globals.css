@@ -424,3 +424,5 @@ dialog.delete-dialog { width: min(440px, calc(100% - 32px)); padding: 0; }
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+
+.task-tools { flex-wrap: wrap; }

@@ -1,6 +1,8 @@
 "use client"
 
-import { createContext, useContext, useOptimistic, useState, useTransition, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
+import { dayStart, istDay } from "@/lib/streak"
 import { saveTask } from "@/actions/tasks"
 import type { TaskRow } from "@/lib/task-list"
 
@@ -32,6 +34,19 @@ export function useTasks() {
 export function TaskWorkspace({ tasks, day, done = 0, total = 0, children }: {
   tasks: TaskRow[]; day: string; done?: number; total?: number; children: ReactNode
 }) {
+  const router = useRouter()
+  useEffect(() => {
+    function refreshAfterMidnight() {
+      if (document.visibilityState === "visible" && istDay(new Date()) !== day) router.refresh()
+    }
+    const midnight = dayStart(day).getTime() + 86_400_000
+    const timeout = window.setTimeout(refreshAfterMidnight, Math.max(0, midnight - Date.now() + 1))
+    document.addEventListener("visibilitychange", refreshAfterMidnight)
+    return () => {
+      window.clearTimeout(timeout)
+      document.removeEventListener("visibilitychange", refreshAfterMidnight)
+    }
+  }, [day, router])
   const [rows, update] = useOptimistic<VisibleTask[], Change>(tasks, applyChange)
   const [, start] = useTransition()
   const [errors, setErrors] = useState<{ id: string; message: string; retry?: () => void }[]>([])

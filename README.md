@@ -44,3 +44,27 @@ Sign-in and signup support email/password, Google and Microsoft. For social logi
 3. In Authentication → URL Configuration, set the Site URL and allow `http://localhost:3000/auth/callback` for development and the exact HTTPS app callback for production.
 4. Set DATABASE_URL to a working Postgres connection from Supabase Connect. Use the session pooler (port 5432) for an IPv4-only environment. For certificate verification, append `?sslmode=verify-full&sslrootcert=certs/supabase-root.crt` to a bare connection URL and run the app from the project root. The Prisma schema must be present before first login.
 5. Test each provider in a fresh browser session. Confirm the dashboard loads, survives refresh, and redirects to sign-in after signing out.
+
+## Daily streaks
+
+Before running this version against a preview or production database, set
+`DATABASE_URL` to that database and run `npm run db:step3` once. This applies
+`prisma/sql/daily-streaks.sql`. It installs the score
+triggers and backfills dated tasks in a transaction. Prisma client generation
+alone does not install triggers. The migration takes a task write lock during
+backfill, so schedule it before releasing the app.
+
+Each task due that day counts equally. Completing at least half earns the day,
+provided at least one task is due. Upgrading recalculates historical success
+from recorded counts, so current and best streaks may change.
+After deploying this version and draining older clients and servers, run
+`npx prisma db execute --file prisma/sql/retire-task-picks.sql` to remove
+obsolete selection fields. This permanently discards the old selections.
+
+Daily scores close at midnight in Asia/Kolkata. Two automatic freezes per
+calendar month preserve an active streak over missed days. The dashboard derives
+the current streak, personal best and remaining freezes from the daily records.
+
+Run `npm test` for the scoring rules. Run `npm run test:db` with
+`STEP3_TEST_DATABASE_URL` set to a migrated, disposable local Postgres database
+to check score updates and concurrent task completions.

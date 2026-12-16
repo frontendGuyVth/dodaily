@@ -1,9 +1,10 @@
+import { db } from "@/lib/db"
 import { measureWorkspace } from "@/lib/workspace-timing"
 import { WorkspaceOverview } from "@/components/workspace-overview"
 import { CalendarDays } from "lucide-react"
 import Link from "next/link"
 import { readWorkspaceView } from "@/lib/profile"
-import { db } from "@/lib/db"
+import { computeStreak, isSuccessfulDay, dayStart, istDay } from "@/lib/streak"
 import { serializeTaskPage, taskPageQuery } from "@/lib/task-list"
 import { QuickAdd, TaskList } from "@/components/task-forms"
 import { TaskWorkspace } from "@/components/task-workspace"
@@ -13,40 +14,32 @@ export default function Dashboard() {
 }
 
 async function renderDashboard() {
+  const now = new Date()
+  const day = istDay(now)
+  const start = dayStart(day)
   const profile = await readWorkspaceView("db.dashboard-view", supabaseUid => db.user.findUnique({
     where: { supabaseUid }, relationLoadStrategy: "join",
     select: {
-      id: true, name: true, email: true, plan: true, timezone: true,
-      streak: { select: { current: true, best: true } },
+      name: true, email: true, plan: true, timezone: true,
+      dailyStats: {
+        where: { OR: [{ date: start }, { date: { lt: start }, isSuccessful: true }] },
+        select: { date: true, totalTasks: true, completedTasks: true },
+      },
       tasks: taskPageQuery(),
       _count: { select: { goals: { where: { status: "ACTIVE" } } } },
     },
   }))
-  const now = new Date()
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now)
-  const start = new Date(day + "T00:00:00+05:30")
   const list = serializeTaskPage(profile.tasks)
   const goals = profile._count.goals
-  let total = 0
-  let done = 0
-  if (list.hasMore) {
-    const counts = await measureWorkspace("db.today-counts", () => db.task.groupBy({ by: ["status"], where: { userId: profile.id,
-      dueDate: { gte: start, lt: new Date(start.getTime() + 86_400_000) } }, _count: true }))
-    total = counts.reduce((sum, row) => sum + row._count, 0)
-    done = counts.find(row => row.status === "DONE")?._count ?? 0
-  } else {
-    const today = list.tasks.filter(task => task.date === day)
-    total = today.length
-    done = today.filter(task => task.status === "DONE").length
-  }
+  const today = profile.dailyStats.find(stat => stat.date.getTime() === start.getTime())
+  const history = computeStreak(profile.dailyStats.filter(stat => stat.date < start && isSuccessfulDay({ total: stat.totalTasks, done: stat.completedTasks })).map(stat => istDay(stat.date)), day)
   const date = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" }).format(now)
-  return <TaskWorkspace tasks={list.tasks} day={day} done={done} total={total}>
+  return <TaskWorkspace tasks={list.tasks} day={day} done={today?.completedTasks} total={today?.totalTasks}>
     <header className="workspace-title">
       <p className="workspace-date"><CalendarDays size={16} aria-hidden="true" />{date}</p>
       <div className="view-heading"><h1>Your workspace</h1><QuickAdd /></div>
     </header>
-    <WorkspaceOverview profile={{ name: profile.name, email: profile.email, plan: profile.plan, timezone: profile.timezone,
-      streak: profile.streak && { current: profile.streak.current, best: profile.streak.best } }} goals={goals} />
+    <WorkspaceOverview profile={{ name: profile.name, email: profile.email, plan: profile.plan, timezone: profile.timezone }} history={history} goals={goals} />
     <section aria-labelledby="tasks-title">
       <header className="task-section-heading">
         <h2 id="tasks-title">Your tasks</h2>

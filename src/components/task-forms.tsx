@@ -98,7 +98,8 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
         <span aria-hidden="true"><Check size={16} strokeWidth={3} /></span>
       </label>
       <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date || "No due date"}</p></div>
-      <div className="task-tools"><span className="stage-badge inline-stage" data-stage={status}>
+      <div className="task-tools">
+        <span className="stage-badge inline-stage" data-stage={status}>
         <select aria-label={`Status for ${task.title}`} value={status} disabled={busy || editing}
           onChange={event => {
             const value = event.currentTarget.value
