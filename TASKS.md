@@ -40,9 +40,9 @@ Verified production build, lint, protected-route redirect and database-backed ta
 - [ ] Streak freeze logic (two per month)
 
 ## Step 4 — Goals + progress
-- [ ] Goal CRUD (monthly/yearly)
-- [ ] Track progress from checked milestones
-- [ ] Goals page + dashboard progress
+- [x] Create, rename, reschedule, and delete monthly and yearly goals
+- [x] Add, check, rename, and delete milestones with optimistic progress updates
+- [x] Keep goal completion and the dashboard active-goal count in sync
 
 ## Step 5 — Cron + emails
 - [ ] Vercel Cron routes (midday ~1 PM IST, EOD ~9 PM IST)

@@ -1,42 +1,23 @@
 "use client"
 
-import { useMemo, useOptimistic, useState, useTransition, type FormEvent } from "react"
+import { useOptimistic, useState, useTransition, type FormEvent } from "react"
 import { CreateDialog } from "./create-dialog"
 import { ProgressSummary } from "./progress-summary"
-import { createGoal, updateChecklist } from "@/actions/goals"
+import { createGoal, saveGoalChange } from "@/actions/goals"
 
-type Goal = { id: string; title: string; period: string; milestones: string[]; checked: number[] }
-type Change =
-  | { kind: "create"; goal: Goal }
-  | { kind: "append"; id: string; at: number; text: string }
-  | { kind: "toggle"; id: string; index: number; done: boolean }
-
-function applyChange(goals: Goal[], change: Change): Goal[] {
-  if (change.kind === "create") {
-    return goals.some(goal => goal.id === change.goal.id) ? goals : [change.goal, ...goals]
-  }
-  return goals.map(goal => {
-    if (goal.id !== change.id) return goal
-    if (change.kind === "append") {
-      return goal.milestones.length === change.at
-        ? { ...goal, milestones: [...goal.milestones, change.text] } : goal
-    }
-    const checked = new Set(goal.checked)
-    if (change.done) checked.add(change.index)
-    else checked.delete(change.index)
-    return { ...goal, checked: [...checked] }
-  })
-}
+import { Pencil, Trash2 } from "lucide-react"
+import { applyGoalChange, type BoardChange, type Goal, type GoalChange } from "@/lib/goal-changes"
+import { GoalEditor, GoalPeriodField, type GoalEditorState } from "./goal-editor"
 
 export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"; month: string; initial: Goal[] }) {
-  const savedGoals = useMemo(() => new Map(initial.map(goal => [goal.id, goal])), [initial])
-  const [goals, update] = useOptimistic(initial, applyChange)
+  const [goals, update] = useOptimistic(initial, applyGoalChange)
   const [, start] = useTransition()
   const [pending, setPending] = useState(new Set<string>())
   const [errors, setErrors] = useState<{ key: string; text: string; retry?: () => void }[]>([])
+  const [editor, setEditor] = useState<GoalEditorState | null>(null)
   const title = type === "MONTHLY" ? "Monthly goals" : "Yearly goals"
   const date = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", year: "numeric", month: type === "MONTHLY" ? "long" : undefined })
-  function save(key: string, change: Change, action: () => Promise<string>, success?: () => void) {
+  function save(key: string, change: BoardChange, action: () => Promise<string>, success?: () => void) {
     setPending(ids => new Set(ids).add(key))
     setErrors(errors => errors.filter(error => error.key !== key))
     start(async () => {
@@ -53,13 +34,16 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
       setPending(ids => { const next = new Set(ids); next.delete(key); return next })
     })
   }
+  function modify(goal: Goal, change: GoalChange, success?: () => void) {
+    save(goal.id, { kind: "modify", goal, change }, () => saveGoalChange(goal.id, goal.version, change), success)
+  }
   function addGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
     const id = crypto.randomUUID()
     data.set("requestId", id)
-    const goal = { id, title: String(data.get("title")).trim(), period: String(data.get("period")),
+    const goal = { id, version: "", title: String(data.get("title")).trim(), period: String(data.get("period")),
       milestones: String(data.get("milestones")).split(/\r?\n/).map(text => text.trim()).filter(Boolean), checked: [] }
     if (!goal.title || !goal.milestones.length) {
       const field = form.elements.namedItem(goal.title ? "milestones" : "title")
@@ -81,9 +65,7 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
         <form className="fields goal-form" onSubmit={addGoal}>
           <label>Goal title<input autoFocus required name="title" maxLength={200} placeholder="Finish my portfolio" /></label>
           <input name="type" type="hidden" value={type} />
-            <label>{type === "MONTHLY" ? "Month" : "Year"}{type === "MONTHLY"
-              ? <input key="month" name="period" type="month" min="1900-01" max="9999-12" required defaultValue={month} />
-              : <input key="year" name="period" type="number" min="1900" max="9999" required defaultValue={month.slice(0,4)} />}</label>
+          <GoalPeriodField monthly={type === "MONTHLY"} period={type === "MONTHLY" ? month : month.slice(0, 4)} />
           <label>Milestones · one per line<textarea required name="milestones" rows={3} placeholder={"Write my case study\nPublish my portfolio"} /></label>
           <button className="action">Create goal</button>
         </form>
@@ -93,30 +75,37 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
     <ProgressSummary label={`Progress across ${title.toLowerCase()}`} done={done} total={total} unit="milestones" />
     <section className="goal-groups" aria-label={title}>
       {goals.map(goal => {
-        const saved = savedGoals.get(goal.id)
+        const busy = !goal.version || pending.has(goal.id)
         return <article key={goal.id} className="paper goal-card">
           <small>{date.format(new Date(goal.period + (type === "MONTHLY" ? "-01" : "-01-01") + "T00:00:00Z"))}</small>
-          <h3>{goal.title}</h3>
+          <div className="goal-item-row"><h3>{goal.title}</h3>
+            <div className="goal-item-tools">
+              <button className="quiet" aria-label={`Edit goal: ${goal.title}`} disabled={busy} onClick={() => setEditor({ kind: "edit", goal })}><Pencil size={16} /> Edit</button>
+              <button className="task-danger icon-only" aria-label={`Delete goal: ${goal.title}`} disabled={busy} onClick={() => setEditor({ kind: "delete", goal })}><Trash2 size={16} /></button>
+            </div>
+          </div>
           <div className="goal-checklist">
             <p>{goal.checked.length} of {goal.milestones.length} milestones complete</p>
-            {goal.milestones.map((item, index) => {
-              const key = goal.id + ":" + index
-              return <label key={index}><input type="checkbox" checked={goal.checked.includes(index)}
-                disabled={!saved || index >= saved.milestones.length || pending.has(key)}
-                onChange={event => {
-                  const done = event.currentTarget.checked
-                  save(key, { kind: "toggle", id: goal.id, index, done }, () => updateChecklist(goal.id, index, done))
-                }} />{item}</label>
-            })}
+            {goal.milestones.map((item, index) => (
+              <div className="goal-item-row" key={index}>
+                <label><input type="checkbox" checked={goal.checked.includes(index)} disabled={busy}
+                  onChange={event => modify(goal, { kind: "toggle", index, done: event.currentTarget.checked })} />{item}</label>
+                <div className="goal-item-tools">
+                  <button className="quiet" aria-label={`Edit milestone: ${item}`} disabled={busy}
+                    onClick={() => setEditor({ kind: "rename", goal, index })}><Pencil size={15} /></button>
+                  <button className="task-danger icon-only" aria-label={`Delete milestone: ${item}`} disabled={busy}
+                    onClick={() => setEditor({ kind: "remove", goal, index })}><Trash2 size={15} /></button>
+                </div>
+              </div>
+            ))}
             <form className="milestone-add" onSubmit={event => {
               event.preventDefault()
               const form = event.currentTarget
               const text = String(new FormData(form).get("milestone")).trim()
               if (!text) return
-              save(goal.id, { kind: "append", id: goal.id, at: goal.milestones.length, text },
-                () => updateChecklist(goal.id, text, false), () => form.reset())
+              modify(goal, { kind: "append", text }, () => form.reset())
             }}><input aria-label="New milestone" placeholder="New milestone" name="milestone" maxLength={200}
-              required readOnly={pending.has(goal.id)} /><button className="quiet" disabled={!saved || pending.has(goal.id)}>Add</button></form>
+              required readOnly={pending.has(goal.id)} /><button className="quiet" disabled={busy}>Add</button></form>
             {errors.filter(error => error.key === goal.id || error.key.startsWith(goal.id + ":"))
               .map(error => <p key={error.key} role="alert">{error.text}</p>)}
           </div>
@@ -124,5 +113,7 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
       })}
       {!goals.length && <p className="paper">No {title.toLowerCase()} yet.</p>}
     </section>
+    {editor && <GoalEditor editor={editor} monthly={type === "MONTHLY"} onClose={() => setEditor(null)}
+      onSave={change => modify(editor.goal, change)} />}
   </>
 }
