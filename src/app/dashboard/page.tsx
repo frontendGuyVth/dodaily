@@ -20,7 +20,7 @@ async function renderDashboard() {
   const profile = await readWorkspaceView("db.dashboard-view", supabaseUid => db.user.findUnique({
     where: { supabaseUid }, relationLoadStrategy: "join",
     select: {
-      name: true, email: true, plan: true, timezone: true,
+      emailPrefs: true, name: true, email: true, plan: true, timezone: true,
       dailyStats: {
         where: { OR: [{ date: start }, { date: { lt: start }, isSuccessful: true }] },
         select: { date: true, totalTasks: true, completedTasks: true },
@@ -39,7 +39,7 @@ async function renderDashboard() {
       <p className="workspace-date"><CalendarDays size={16} aria-hidden="true" />{date}</p>
       <div className="view-heading"><h1>Your workspace</h1><QuickAdd /></div>
     </header>
-    <WorkspaceOverview profile={{ name: profile.name, email: profile.email, plan: profile.plan, timezone: profile.timezone }} history={history} goals={goals} />
+    <WorkspaceOverview emailPrefs={profile.emailPrefs} profile={{ name: profile.name, email: profile.email, plan: profile.plan, timezone: profile.timezone }} history={history} goals={goals} />
     <section aria-labelledby="tasks-title">
       <header className="task-section-heading">
         <h2 id="tasks-title">Your tasks</h2>

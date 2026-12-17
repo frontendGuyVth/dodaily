@@ -124,6 +124,7 @@ model DailyStat {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
+  @@index([date, id])
   @@map("dailyStats")
 }
 
@@ -146,7 +147,8 @@ model EmailLog {
   userId    String
   type      EmailType
   date      DateTime
-  sentAt    DateTime @default(now())
+  sentAt    DateTime?
+  payload   Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
