@@ -431,3 +431,6 @@ dialog.delete-dialog { width: min(440px, calc(100% - 32px)); padding: 0; }
 .goal-item-row h3 { margin: 0; }
 .goal-item-tools { display: flex; align-items: center; gap: .25rem; }
 .goal-item-tools button { min-width: 44px; min-height: 44px; }
+
+.email-preference { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin-top: .5rem; cursor: pointer; }
+.email-preference input { accent-color: var(--primary); cursor: pointer; }

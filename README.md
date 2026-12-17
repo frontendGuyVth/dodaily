@@ -68,3 +68,13 @@ the current streak, personal best and remaining freezes from the daily records.
 Run `npm test` for the scoring rules. Run `npm run test:db` with
 `STEP3_TEST_DATABASE_URL` set to a migrated, disposable local Postgres database
 to check score updates and concurrent task completions.
+
+## Daily reminder emails
+
+Before deploying Step 5, run `npx prisma db execute --file prisma/sql/daily-emails.sql` against the target database. The daily streak triggers from Step 3 must also be installed. Set `RESEND_API_KEY`, a verified `EMAIL_FROM`, the production `APP_URL`, and a random `CRON_SECRET` in Vercel.
+
+Vercel calls the midday and evening routes daily at 07:30 and 15:30 UTC (1 PM and 9 PM IST). The midday email is for accounts below 50% completion. The evening email includes the current streak for accounts at or above 50%. Both skip empty days and respect **Account overview → Daily reminders and streak emails**.
+
+A failed run returns HTTP 503 with aggregate counts. Retry the same route with the cron bearer secret on the same IST day. Each accepted email is logged by account, day and message type. Pending sends reuse the original content and Resend idempotency key. A retry on another IST day processes that new day.
+
+To exercise both production routes locally, build the app and run `npm run test:emails` with `EMAIL_TEST_DATABASE_URL` pointing to an empty, migrated local database. The test starts a local Resend substitute and checks eligibility, opt-outs, concurrent invocations, and an ambiguous delivery failure.

@@ -45,10 +45,10 @@ Verified production build, lint, protected-route redirect and database-backed ta
 - [x] Keep goal completion and the dashboard active-goal count in sync
 
 ## Step 5 — Cron + emails
-- [ ] Vercel Cron routes (midday ~1 PM IST, EOD ~9 PM IST)
-- [ ] React Email templates (midday nudge, EOD congrats)
-- [ ] Resend integration + EmailLog idempotency
-- [ ] Email prefs opt-out respect
+- [x] Vercel Cron routes (midday ~1 PM IST, EOD ~9 PM IST)
+- [x] React Email templates (midday nudge, EOD congrats)
+- [x] Resend integration + EmailLog idempotency
+- [x] Email prefs opt-out respect
 
 ## Step 6 — PWA + polish
 - [ ] manifest.json + icons + installable PWA

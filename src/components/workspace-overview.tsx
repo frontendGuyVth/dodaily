@@ -1,6 +1,7 @@
 "use client"
 
 import { isSuccessfulDay, type computeStreak } from "@/lib/streak"
+import { EmailPreference } from "./email-preference"
 import { useTasks } from "./task-workspace"
 import { ProgressSummary } from "./progress-summary"
 import { Flame, ListTodo, Target, Trophy } from "lucide-react"
@@ -8,7 +9,7 @@ import type { requireProfile } from "@/lib/profile"
 
 type Profile = Pick<Awaited<ReturnType<typeof requireProfile>>, "name" | "email" | "plan" | "timezone">
 
-export function WorkspaceOverview({ profile, goals, history }: { profile: Profile; goals: number; history: ReturnType<typeof computeStreak> }) {
+export function WorkspaceOverview({ profile, goals, history, emailPrefs }: { emailPrefs: boolean; profile: Profile; goals: number; history: ReturnType<typeof computeStreak> }) {
   const { done, total } = useTasks()
   const earned = isSuccessfulDay({ done, total })
   const current = history.current + Number(earned)
@@ -40,6 +41,7 @@ export function WorkspaceOverview({ profile, goals, history }: { profile: Profil
           <dl className="account">
             {Object.entries(account).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
+          <EmailPreference enabled={emailPrefs} />
         </section>
   </div></>
 }
