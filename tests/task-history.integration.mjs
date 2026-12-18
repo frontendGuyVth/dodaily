@@ -44,6 +44,44 @@ test('completed task history stays read-only after midnight IST, even in an old 
   await page.goto(base+'/dashboard')
   await page.getByRole('heading',{name:'Your workspace'}).waitFor()
   const profile = (await db.query('SELECT id FROM users WHERE "supabaseUid"=$1',[id])).rows[0].id
+  await t.test('a committed task can be edited before dashboard reconciliation', async () => {
+    const title = 'Immediate editing'
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    let intercepted
+    const refreshing = new Promise(resolve => { intercepted = resolve })
+    const holdRefresh = async route => {
+      if (route.request().method() === 'GET' && route.request().headers().rsc === '1') {
+        intercepted()
+        await held
+      }
+      await route.continue()
+    }
+    await page.getByRole('button', { name: 'Add task', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('input[name=title]').fill(title)
+    await page.route('**/dashboard?*', holdRefresh)
+    try {
+      await dialog.getByRole('button', { name: 'Add task' }).click()
+      await Promise.race([refreshing, delay(8000).then(() => { throw new Error('Missing background refresh') })])
+      const row = page.locator('.task-row').filter({ hasText: title })
+      await row.getByRole('button', { name: 'Edit', exact: true }).click()
+      await row.getByLabel('Title', { exact: true }).fill('Saved during refresh')
+      await row.getByRole('button', { name: 'Save changes' }).click()
+      await page.locator('.task-copy strong').filter({hasText:'Saved during refresh'}).waitFor()
+      for (let i = 0; i < 50; i++) {
+        const result = await db.query('SELECT id FROM tasks WHERE "userId"=$1 AND title=$2', [profile, 'Saved during refresh'])
+        if (result.rowCount === 1) return
+        await delay(80)
+      }
+      assert.fail('Edit was not committed while refresh was held')
+    } finally {
+      release()
+      await page.unrouteAll({behavior:'wait'})
+    }
+  })
+  await page.reload()
+  assert.equal(await page.locator('.task-copy strong').filter({hasText:'Saved during refresh'}).count(), 1)
   const ids = ['status','edit','delete','legacy','carried'].map(()=>randomUUID())
   const names = ['Status case','Edit case','Delete case','Legacy case','Carried task']
   const midnight = "public.dodaily_day_start(timezone('UTC',now()))"

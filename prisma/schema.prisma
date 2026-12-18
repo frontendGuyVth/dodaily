@@ -89,6 +89,7 @@ model Task {
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   goal   Goal?    @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
+  @@index([userId, status, dueDate, createdAt(sort: Desc), id], map: "tasks_workspace_list_idx")
   @@map("tasks")
 }
 

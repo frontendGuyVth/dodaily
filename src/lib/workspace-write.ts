@@ -3,6 +3,8 @@ import { measureWorkspace } from "@/lib/workspace-timing"
 import { db } from "@/lib/db"
 import { requireProfile, verifiedUser } from "@/lib/profile"
 
+import { serializeTaskPage, taskPageQuery, type SelectedTask } from "@/lib/task-list"
+
 const maxAttempts = 30
 export const writeLimitMessage = "You're saving changes quickly. Try again in 10 seconds."
 
@@ -43,6 +45,31 @@ export async function claimWorkspaceWrite(): Promise<string | null> {
       ${gate} SELECT profile.id, EXISTS (SELECT 1 FROM admitted) AS allowed FROM profile
     `))
   return result?.allowed ? result.id : null
+}
+
+// A retry with the same request ID acknowledges the existing task.
+export async function createWorkspaceTask(id: string, title: string, priority: Priority) {
+  const result = await withWriteIdentity(gate => measureWorkspace("db.admission-and-insert", () =>
+    db.$queryRaw<((SelectedTask & { userId: string }) | { userId: string | null; id: null })[]>`
+      ${gate}, inserted AS (
+        INSERT INTO public.tasks (id, "userId", title, priority, "dueDate", "updatedAt")
+        SELECT ${id}, admitted."userId", ${title}, ${priority}::"Priority",
+          public.dodaily_day_start(timezone('UTC', statement_timestamp())), timezone('UTC', statement_timestamp())
+        FROM admitted
+        ON CONFLICT (id) DO NOTHING
+        RETURNING id, title, notes, "rolloverCount", priority, status, "dueDate", "completedAt", "updatedAt"
+      )
+      SELECT admitted."userId", inserted.* FROM profile
+      LEFT JOIN admitted ON admitted."userId" = profile.id
+      LEFT JOIN inserted ON true
+    `))
+  if (!result?.userId) return writeLimitMessage
+  const { userId } = result
+  // A repeated request may have committed in a concurrent transaction.
+  const row = result.id !== null ? result : await db.task.findFirst({
+    where: { id, userId }, select: taskPageQuery().select,
+  })
+  return row ? serializeTaskPage([row]).tasks[0] : "Could not confirm the saved task. Please retry."
 }
 
 type TaskChange = { intent: "delete" } | { intent: "status"; status: Status } | {

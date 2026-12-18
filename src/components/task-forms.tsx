@@ -22,7 +22,7 @@ function TaskComposer() {
     const title = String(data.get("title")).trim()
     if (!title) { form.querySelector("input")?.focus(); return }
     const priority = data.get("priority")
-    save(data, { id, row: { id, title, priority: priority === "HIGH" || priority === "LOW" ? priority : "MEDIUM",
+    save(data, { id, version: null, row: { id, title, priority: priority === "HIGH" || priority === "LOW" ? priority : "MEDIUM",
       completedDay: null, rolloverCount: 0, notes: null, date: day, status: "TODO", version: "" } })
     form.reset()
     form.closest("dialog")?.close()
@@ -84,7 +84,7 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
       if (priority === "LOW" || priority === "MEDIUM" || priority === "HIGH") next.priority = priority
     }
     setDraft(null)
-    save(data, { id: task.id, row: intent === "delete" ? null : next }, () => {
+    save(data, { id: task.id, version: task.version, row: intent === "delete" ? null : next }, () => {
       if (intent === "edit") { setDraft(next); setEditing(true) }
     })
     setEditing(false)
@@ -103,7 +103,7 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
           checked={checked} disabled={locked || busy || editing} onChange={() => changeStatus(checked ? "TODO" : "DONE")} />
         <span aria-hidden="true"><Check size={16} strokeWidth={3} /></span>
       </label>
-      <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date || "No due date"}</p></div>
+      <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date ? `Due ${task.date}` : "No due date"}{checked && !locked && task.completedDay && ` · Completed ${task.completedDay} (IST)`}</p></div>
       {locked ? <div className="task-history"><strong>Done · Read-only</strong><small>Completed {task.completedDay} (IST)</small></div> : <div className="task-tools">
         <span className="stage-badge inline-stage" data-stage={status}>
         <select aria-label={`Status for ${task.title}`} value={status} disabled={locked || busy || editing}
