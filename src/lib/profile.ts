@@ -29,13 +29,6 @@ export const requireProfile = cache(async () => {
   })
 })
 
-export async function requireProfileId() {
-  const user = await verifiedUser()
-  const profile = await measureWorkspace("db.profile-id", () => db.user.findUnique({ where: { supabaseUid: user.id }, select: { id: true, email: true } }))
-  if (profile?.email === user.email) return profile.id
-  return (await requireProfile()).id
-}
-
 // Read a view and its owner together. Only new or out-of-sync accounts need the setup path.
 export async function readWorkspaceView<T extends { email: string; streak?: unknown }>(
   operation: string, read: (uid: string) => Promise<T | null>,

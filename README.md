@@ -88,3 +88,9 @@ Open the deployed HTTPS site. In Chrome, use the browser’s install option. On 
 Vercel schedules `/api/cron/rollover` daily at 18:30 UTC (midnight in India). Deployment needs the Step 3 streak SQL and a production `CRON_SECRET`. The job can run later within the hosting plan’s scheduling window. It moves overdue To do and In progress tasks to the current IST day, including after a missed run. Each move counts once. After three carries the task card suggests a smaller task, a new date, or deletion. Editing the due date resets its carry count. Closed-day streak scores remain historical.
 
 To test the rollover route, build the app and point `STEP3_TEST_DATABASE_URL` at an empty, local PostgreSQL database with the Prisma schema and Step 3 SQL installed. Run `node --test tests/rollover.integration.mjs`.
+
+## Completed task history
+
+A task can be edited or reopened until midnight in India on its completion day. After that, its title, notes, status and completion record are read-only in both task views. The completion time determines the cutoff even if the task was due on another day. For older completed rows without a completion timestamp, DoDaily uses the last update time. Open tasks continue to roll over normally.
+
+To run the browser regression against a disposable local database, install Chrome, apply the application schema and the Step 3 and workspace-write-limit SQL, and set `STEP3_TEST_DATABASE_URL` to the local connection string. Build with `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55790 NEXT_PUBLIC_SUPABASE_ANON_KEY=fixture npm run build`, then run `node --test tests/task-history.integration.mjs`. The test starts its own local auth fixture and application on ports 55790 and 55792.

@@ -48,7 +48,7 @@ export function TaskWorkspace({ tasks, day, done = 0, total = 0, children }: {
     }
   }, [day, router])
   const [rows, update] = useOptimistic<VisibleTask[], Change>(tasks, applyChange)
-  const [, start] = useTransition()
+  const [pending, start] = useTransition()
   const [errors, setErrors] = useState<{ id: string; message: string; retry?: () => void }[]>([])
   function save(data: FormData, change: Change, onError?: () => void) {
     setErrors(previous => previous.filter(error => error.id !== change.id))
@@ -69,6 +69,7 @@ export function TaskWorkspace({ tasks, day, done = 0, total = 0, children }: {
   const preview = todayCounts(rows, day)
   return <Context.Provider value={{ rows, day, save,
     total: total + preview.total - baseline.total, done: done + preview.done - baseline.done }}>
+    {pending && <p role="status" className="save-notice">Saving task changes…</p>}
     {errors.map(error => <p key={error.id} role="alert">{error.message} {error.retry && <button className="quiet" onClick={error.retry}>Retry</button>}</p>)}
     {children}
   </Context.Provider>
