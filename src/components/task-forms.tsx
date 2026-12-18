@@ -23,7 +23,7 @@ function TaskComposer() {
     if (!title) { form.querySelector("input")?.focus(); return }
     const priority = data.get("priority")
     save(data, { id, row: { id, title, priority: priority === "HIGH" || priority === "LOW" ? priority : "MEDIUM",
-      rolloverCount: 0, notes: null, date: day, status: "TODO", version: "" } })
+      completedDay: null, rolloverCount: 0, notes: null, date: day, status: "TODO", version: "" } })
     form.reset()
     form.closest("dialog")?.close()
   }
@@ -53,9 +53,10 @@ export function TaskList() {
 function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<TaskRow | null>(null)
-  const { save } = useTasks()
+  const { save, day } = useTasks()
   const status = task.status
   const checked = status === "DONE"
+  const locked = checked && task.completedDay !== null && task.completedDay < day
   const confirmation = useRef<HTMLDialogElement>(null)
   const confirmationId = useId()
   function changeStatus(next: TaskStatus) {
@@ -64,12 +65,16 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
     change("status", data)
   }
   function change(intent: "status" | "delete" | "edit", data = new FormData()) {
+    if (locked || busy) return
     data.set("intent", intent)
     data.set("id", task.id)
     data.set("version", task.version)
     const next = { ...task }
     const value = String(data.get("status"))
-    if (isTaskStatus(value)) next.status = value
+    if (isTaskStatus(value)) {
+      next.status = value
+      next.completedDay = value === "DONE" ? task.completedDay ?? day : null
+    }
     if (intent === "edit") {
       next.title = String(data.get("title")).trim()
       next.notes = String(data.get("notes")) || null
@@ -91,17 +96,17 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
     confirmation.current?.close()
     change("delete")
   }
-  return <li className="paper task-row">
+  return <li className="paper task-row" aria-busy={busy}>
     <div className="task-summary">
       <label className="completion-control">
-        <input type="checkbox" aria-label={`Mark ${task.title} ${checked ? "incomplete" : "complete"}`}
-          checked={checked} disabled={busy || editing} onChange={() => changeStatus(checked ? "TODO" : "DONE")} />
+        <input type="checkbox" aria-label={locked ? `Completed: ${task.title}` : `Mark ${task.title} ${checked ? "incomplete" : "complete"}`}
+          checked={checked} disabled={locked || busy || editing} onChange={() => changeStatus(checked ? "TODO" : "DONE")} />
         <span aria-hidden="true"><Check size={16} strokeWidth={3} /></span>
       </label>
       <div className="task-copy"><strong className={checked ? "completed-title" : undefined}>{task.title}</strong><p>{task.priority.toLowerCase()} priority · {task.date || "No due date"}</p></div>
-      <div className="task-tools">
+      {locked ? <div className="task-history"><strong>Done · Read-only</strong><small>Completed {task.completedDay} (IST)</small></div> : <div className="task-tools">
         <span className="stage-badge inline-stage" data-stage={status}>
-        <select aria-label={`Status for ${task.title}`} value={status} disabled={busy || editing}
+        <select aria-label={`Status for ${task.title}`} value={status} disabled={locked || busy || editing}
           onChange={event => {
             const value = event.currentTarget.value
             if (isTaskStatus(value)) changeStatus(value)
@@ -111,10 +116,11 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
       </span>
       <button className="quiet" disabled={busy} aria-expanded={editing} onClick={() => { setDraft(null); setEditing(!editing) }}><Pencil size={15} aria-hidden="true" />{editing ? "Close" : "Edit"}</button>
       {!editing && <button type="button" className="task-danger icon-only" title="Delete task" aria-label={`Delete ${task.title}`} disabled={busy} aria-haspopup="dialog" onClick={requestDelete}><Trash2 size={17} aria-hidden="true" /></button>}
-      </div>
+      </div>}
     </div>
+    {locked && task.notes && <p className="history-notes">{task.notes}</p>}
     {!checked && task.rolloverCount >= 3 && <p className="rollover-hint">Carried forward {task.rolloverCount} times. Use Edit to break this into a smaller task or choose a new date. You can also delete it.</p>}
-    {editing && <form className="fields task-edit" onSubmit={event => { event.preventDefault(); void change("edit", new FormData(event.currentTarget)) }}>
+    {!locked && editing && <form className="fields task-edit" onSubmit={event => { event.preventDefault(); void change("edit", new FormData(event.currentTarget)) }}>
       <label>Title<input name="title" required maxLength={200} defaultValue={draft?.title ?? task.title} /></label>
       <label>Notes<textarea name="notes" maxLength={5000} defaultValue={(draft ?? task).notes ?? ""} /></label>
       <label>Due date (IST)<input type="date" name="date" defaultValue={draft?.date ?? task.date} /></label>
@@ -140,7 +146,7 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
       </div>
       <div className="delete-actions">
         <button className="cancel-delete" autoFocus disabled={busy} onClick={() => confirmation.current?.close()}>Cancel</button>
-        <button className="confirm-delete" disabled={busy} onClick={confirmDelete}>{busy ? "Deleting…" : "Delete task"}</button>
+        <button className="confirm-delete" disabled={busy || locked} onClick={confirmDelete}>{busy ? "Deleting…" : "Delete task"}</button>
       </div>
     </dialog>
   </li>

@@ -437,3 +437,9 @@ dialog.delete-dialog { width: min(440px, calc(100% - 32px)); padding: 0; }
 
 .empty h3 { color: var(--foreground); font-size: 1.2rem; }
 .rollover-hint { margin-top: 1rem; padding-inline-start: .75rem; border-inline-start: 3px solid var(--primary); color: var(--muted-foreground); line-height: 1.5; }
+
+.task-history { display: grid; gap: .2rem; color: var(--muted-foreground); }
+.task-history strong { color: var(--foreground); font-size: .875rem; }
+.history-notes { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .75rem; }
+.save-notice { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 5; padding: .5rem 1rem; border-radius: .75rem; background: var(--foreground); color: var(--background); pointer-events: none; }
+@media (max-width: 640px) { .task-history { grid-column: 2 / -1; } }

@@ -71,12 +71,13 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
         </form>
       </CreateDialog>
     </div>
+    {pending.size > 0 && <p role="status" className="save-notice">Saving goal changes…</p>}
     {errors.filter(error => error.retry).map(error => <p role="alert" key={error.key}>{error.text} <button className="quiet" onClick={error.retry}>Retry</button></p>)}
     <ProgressSummary label={`Progress across ${title.toLowerCase()}`} done={done} total={total} unit="milestones" />
     <section className="goal-groups" aria-label={title}>
       {goals.map(goal => {
         const busy = !goal.version || pending.has(goal.id)
-        return <article key={goal.id} className="paper goal-card">
+        return <article key={goal.id} className="paper goal-card" aria-busy={busy}>
           <small>{date.format(new Date(goal.period + (type === "MONTHLY" ? "-01" : "-01-01") + "T00:00:00Z"))}</small>
           <div className="goal-item-row"><h3>{goal.title}</h3>
             <div className="goal-item-tools">

@@ -1,4 +1,4 @@
-import { Prisma, type Status } from "@prisma/client"
+import { Prisma, type Priority, type Status } from "@prisma/client"
 import { measureWorkspace } from "@/lib/workspace-timing"
 import { db } from "@/lib/db"
 import { requireProfile, verifiedUser } from "@/lib/profile"
@@ -45,20 +45,39 @@ export async function claimWorkspaceWrite(): Promise<string | null> {
   return result?.allowed ? result.id : null
 }
 
-// Returning a profile row even on a conflict distinguishes a stale version from missing setup.
-export async function writeTaskStatus(id: string, version: Date, status: Status) {
-  const result = await withWriteIdentity(gate => measureWorkspace("db.admission-and-status", () =>
-    db.$queryRaw<{ allowed: boolean; changed: boolean }[]>`
-      ${gate}, changed AS (
-        UPDATE public.tasks SET status = ${status}::"Status",
-          "completedAt" = CASE WHEN ${status}::text = 'DONE' THEN COALESCE("completedAt", timezone('UTC', statement_timestamp())) END,
-          "updatedAt" = GREATEST(timezone('UTC', statement_timestamp()), "updatedAt" + interval '1 millisecond')
-        FROM admitted
-        WHERE tasks.id = ${id} AND tasks."userId" = admitted."userId" AND tasks."updatedAt" = ${version}
-        RETURNING tasks.id
-      )
-      SELECT EXISTS (SELECT 1 FROM admitted) AS allowed, EXISTS (SELECT 1 FROM changed) AS changed FROM profile
+type TaskChange = { intent: "delete" } | { intent: "status"; status: Status } | {
+  intent: "edit"; title: string; notes: string; dueDate: Date | null; priority: Priority; status: Status
+}
+
+export async function writeExistingTask(id: string, version: Date, change: TaskChange) {
+  const today = Prisma.sql`public.dodaily_day_start(timezone('UTC', statement_timestamp()))`
+  const closed = Prisma.sql`tasks.status = 'DONE' AND coalesce(tasks."completedAt", tasks."updatedAt") < ${today}`
+  const where = Prisma.sql`tasks.id = ${id} AND tasks."userId" = admitted."userId"
+    AND tasks."updatedAt" = ${version} AND NOT (${closed})`
+  let mutation: Prisma.Sql
+  if (change.intent === "delete") {
+    mutation = Prisma.sql`DELETE FROM public.tasks USING admitted WHERE ${where}`
+  } else {
+    const details = change.intent === "edit" ? Prisma.sql`
+      title = ${change.title}, notes = ${change.notes || null}, priority = ${change.priority}::"Priority",
+      "rolloverCount" = CASE WHEN "dueDate" IS DISTINCT FROM ${change.dueDate}::timestamp THEN 0 ELSE "rolloverCount" END,
+      "dueDate" = ${change.dueDate}::timestamp,` : Prisma.empty
+    mutation = Prisma.sql`UPDATE public.tasks SET ${details}
+      status = ${change.status}::"Status",
+      "completedAt" = CASE WHEN ${change.status}::text = 'DONE' THEN
+        coalesce("completedAt", timezone('UTC', statement_timestamp())) END,
+      "updatedAt" = greatest(timezone('UTC', statement_timestamp()), "updatedAt" + interval '1 millisecond')
+      FROM admitted WHERE ${where}`
+  }
+  const result = await withWriteIdentity(gate => measureWorkspace("db.admission-and-task-write", () =>
+    db.$queryRaw<{ allowed: boolean; changed: boolean; closed: boolean }[]>`
+      ${gate}, changed AS (${mutation} RETURNING tasks.id)
+      SELECT EXISTS (SELECT 1 FROM admitted) AS allowed, EXISTS (SELECT 1 FROM changed) AS changed,
+        CASE WHEN EXISTS (SELECT 1 FROM changed) THEN false ELSE EXISTS
+          (SELECT 1 FROM public.tasks WHERE tasks.id = ${id} AND tasks."userId" = profile.id AND ${closed}) END AS closed
+      FROM profile
     `))
   if (!result?.allowed) return writeLimitMessage
+  if (result.closed) return "This task was completed on a previous day and is read-only."
   return result.changed ? null : "This task changed. Refresh the page before trying again."
 }
