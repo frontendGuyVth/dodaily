@@ -14,7 +14,7 @@
 5. Cron jobs + email templates (mid-day, EOD)
 6. PWA, polish, empty/loading/error states
 
-## Current Step: Step 1 — Project setup, auth, DB schema, protected layout (Supabase Auth)
+## Step 1 — Project setup, auth, DB schema, protected layout (Supabase Auth)
 - [x] Initialize Next.js + TypeScript + Tailwind project
 - [x] Install shadcn/ui + Prisma + Supabase Auth + zod
 - [x] Create .env.example + .env (Supabase vars)
@@ -33,11 +33,11 @@
 Verified production build, lint, protected-route redirect and database-backed task actions. Signed-in browser walkthrough pending.
 
 ## Step 3 — DailyStat + streak logic
-- [ ] Pure streak module (`lib/streak.ts`): isSuccessfulDay, computeStreak
-- [ ] Unit tests for IST day boundaries + success rule
-- [ ] DailyStat computation from dated tasks
-- [ ] Streak display on dashboard (current + best)
-- [ ] Streak freeze logic (two per month)
+- [x] Pure streak module (`lib/streak.ts`): isSuccessfulDay, computeStreak
+- [x] Unit tests for IST day boundaries + success rule
+- [x] DailyStat computation from dated tasks
+- [x] Streak display on dashboard (current + best)
+- [x] Streak freeze logic (two per month)
 
 ## Step 4 — Goals + progress
 - [x] Create, rename, reschedule, and delete monthly and yearly goals
@@ -51,13 +51,12 @@ Verified production build, lint, protected-route redirect and database-backed ta
 - [x] Email prefs opt-out respect
 
 ## Step 6 — PWA + polish
-- [ ] manifest.json + icons + installable PWA
-- [ ] Empty/loading/error states polish
-- [ ] Final typecheck + lint + build
+- [x] App manifest, home-screen icons and installability check in Chrome
+- [x] Offline navigation fallback and reconnect flow
+- [x] Task and goal empty states, route-specific loading feedback and workspace retry
+- [x] Daily IST rollover and guidance after three carries
+- [x] Unit tests, database integration tests, lint, typecheck and production build
 
-## Completed
-- Step 1 code and route checks complete. Live account verification is pending.
-
-## Blocked
-- Enable Google and Azure in Supabase and allow the app’s /auth/callback URL.
-- Local Session pooler and Prisma profile provisioning verified. Check deployment connectivity and complete a browser sign-in, refresh, and sign-out test.
+## Release follow-up
+- Review and merge Step 6, then verify installation and the first scheduled rollover on Vercel.
+- Email provider setup and production reminder delivery are deferred.

@@ -7,7 +7,7 @@ export function taskPageQuery(skip = 0, take = 30) {
   return {
     skip, take: take + 1,
     orderBy: [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, title: true, notes: true, priority: true, status: true, dueDate: true, updatedAt: true },
+    select: { id: true, title: true, notes: true, rolloverCount: true, priority: true, status: true, dueDate: true, updatedAt: true },
   } satisfies Prisma.TaskFindManyArgs
 }
 

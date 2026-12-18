@@ -45,11 +45,12 @@ export async function saveTask(form: FormData) {
       } else {
         const where = { id: data.id, userId, updatedAt: new Date(data.version) }
         const status = data.status
-        const previous = await db.task.findFirst({ where, select: { completedAt: true } })
+        const previous = await db.task.findFirst({ where, select: { completedAt: true, dueDate: true } })
         if (!previous) return "This task changed. Refresh the page before trying again."
         const result = await db.task.updateMany({ where, data: {
           status, completedAt: status === "DONE" ? previous?.completedAt ?? new Date() : null,
           title: data.title, notes: data.notes || null, priority: data.priority,
+          ...((previous.dueDate ? istDay(previous.dueDate) : "") !== data.date && { rolloverCount: 0 }),
           dueDate: data.date ? new Date(data.date + "T00:00:00+05:30") : null,
         } })
         if (!result.count) return "This task changed. Refresh the page before trying again."
