@@ -1,3 +1,4 @@
+import { rollOverTasks } from "@/cron/rollover"
 import { runDailyEmails } from "@/cron/daily"
 import { timingSafeEqual } from "node:crypto"
 
@@ -12,6 +13,7 @@ export async function GET(request: Request, context: { params: Promise<{ job: st
     return new Response("Unauthorized", { status: 401 })
   }
   const { job } = await context.params
+  if (job === "rollover") return Response.json({ moved: await rollOverTasks() })
   if (job !== "midday" && job !== "eod") return new Response("Unknown job", { status: 404 })
   const result = await runDailyEmails(job === "midday" ? "MIDDAY" : "EOD")
   return Response.json(result, { status: result.failed ? 503 : 200 })

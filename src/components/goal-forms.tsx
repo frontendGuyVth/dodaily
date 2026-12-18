@@ -111,7 +111,7 @@ export function GoalBoard({ type, month, initial }: { type: "MONTHLY" | "YEARLY"
           </div>
         </article>
       })}
-      {!goals.length && <p className="paper">No {title.toLowerCase()} yet.</p>}
+      {!goals.length && <div className="paper empty"><h3>No {title.toLowerCase()} yet</h3><p>Add a goal and choose the milestones you want to complete.</p></div>}
     </section>
     {editor && <GoalEditor editor={editor} monthly={type === "MONTHLY"} onClose={() => setEditor(null)}
       onSave={change => modify(editor.goal, change)} />}

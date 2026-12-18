@@ -23,7 +23,7 @@ function TaskComposer() {
     if (!title) { form.querySelector("input")?.focus(); return }
     const priority = data.get("priority")
     save(data, { id, row: { id, title, priority: priority === "HIGH" || priority === "LOW" ? priority : "MEDIUM",
-      notes: null, date: day, status: "TODO", version: "" } })
+      rolloverCount: 0, notes: null, date: day, status: "TODO", version: "" } })
     form.reset()
     form.closest("dialog")?.close()
   }
@@ -46,7 +46,7 @@ function isTaskStatus(value: string): value is TaskStatus {
 
 export function TaskList() {
   const { rows: tasks } = useTasks()
-  if (!tasks.length) return <div className="paper empty">No tasks yet. Add your first task above.</div>
+  if (!tasks.length) return <div className="paper empty"><h3>No tasks here</h3><p>Add a task to plan your day.</p></div>
   return <ul className="task-list">{tasks.map(task => <TaskItem key={task.id} task={task} busy={Boolean(task.saving)} />)}</ul>
 }
 
@@ -74,6 +74,7 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
       next.title = String(data.get("title")).trim()
       next.notes = String(data.get("notes")) || null
       next.date = String(data.get("date"))
+      if (next.date !== task.date) next.rolloverCount = 0
       const priority = data.get("priority")
       if (priority === "LOW" || priority === "MEDIUM" || priority === "HIGH") next.priority = priority
     }
@@ -112,6 +113,7 @@ function TaskItem({ task, busy }: { task: TaskRow; busy: boolean }) {
       {!editing && <button type="button" className="task-danger icon-only" title="Delete task" aria-label={`Delete ${task.title}`} disabled={busy} aria-haspopup="dialog" onClick={requestDelete}><Trash2 size={17} aria-hidden="true" /></button>}
       </div>
     </div>
+    {!checked && task.rolloverCount >= 3 && <p className="rollover-hint">Carried forward {task.rolloverCount} times. Use Edit to break this into a smaller task or choose a new date. You can also delete it.</p>}
     {editing && <form className="fields task-edit" onSubmit={event => { event.preventDefault(); void change("edit", new FormData(event.currentTarget)) }}>
       <label>Title<input name="title" required maxLength={200} defaultValue={draft?.title ?? task.title} /></label>
       <label>Notes<textarea name="notes" maxLength={5000} defaultValue={(draft ?? task).notes ?? ""} /></label>

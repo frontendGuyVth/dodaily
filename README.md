@@ -78,3 +78,13 @@ Vercel calls the midday and evening routes daily at 07:30 and 15:30 UTC (1 PM an
 A failed run returns HTTP 503 with aggregate counts. Retry the same route with the cron bearer secret on the same IST day. Each accepted email is logged by account, day and message type. Pending sends reuse the original content and Resend idempotency key. A retry on another IST day processes that new day.
 
 To exercise both production routes locally, build the app and run `npm run test:emails` with `EMAIL_TEST_DATABASE_URL` pointing to an empty, migrated local database. The test starts a local Resend substitute and checks eligibility, opt-outs, concurrent invocations, and an ambiguous delivery failure.
+
+## Install DoDaily
+
+Open the deployed HTTPS site. In Chrome, use the browser’s install option. On iPhone, open the site in Safari and use Share → Add to Home Screen. The installed app opens the dashboard and prompts for sign-in when needed. Task and goal changes require a connection. If a workspace navigation fails offline, a reconnect screen lets you retry the original page. The service worker stores only that screen.
+
+## Unfinished tasks
+
+Vercel schedules `/api/cron/rollover` daily at 18:30 UTC (midnight in India). Deployment needs the Step 3 streak SQL and a production `CRON_SECRET`. The job can run later within the hosting plan’s scheduling window. It moves overdue To do and In progress tasks to the current IST day, including after a missed run. Each move counts once. After three carries the task card suggests a smaller task, a new date, or deletion. Editing the due date resets its carry count. Closed-day streak scores remain historical.
+
+To test the rollover route, build the app and point `STEP3_TEST_DATABASE_URL` at an empty, local PostgreSQL database with the Prisma schema and Step 3 SQL installed. Run `node --test tests/rollover.integration.mjs`.
