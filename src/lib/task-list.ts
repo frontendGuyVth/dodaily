@@ -12,7 +12,7 @@ export function taskPageQuery(skip = 0, take = 30) {
   } satisfies Prisma.TaskFindManyArgs
 }
 
-type SelectedTask = Prisma.TaskGetPayload<{ select: ReturnType<typeof taskPageQuery>["select"] }>
+export type SelectedTask = Prisma.TaskGetPayload<{ select: ReturnType<typeof taskPageQuery>["select"] }>
 export function serializeTaskPage(tasks: SelectedTask[], take = 30) {
   return {
     hasMore: tasks.length > take,
